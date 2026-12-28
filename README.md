@@ -3,8 +3,7 @@
 Simulates skill checks in the sandbox game **Wurm Online** and shows how often a roll gives
 skillgain, how often it succeeds and what quality comes out.
 
-**Use it online: https://wurmaper.github.io/wurm-grinder/** - or download it as a Windows
-`.exe` that works offline.
+**Use it online: https://wurmaper.github.io/wurm-grinder/** - nothing to install.
 
 The original Grinder was written by another Wurm player. This is a modified version of it.
 
@@ -25,52 +24,20 @@ The original Grinder was written by another Wurm player. This is a modified vers
 Results are simulations, so they vary slightly between runs. More iterations give steadier
 numbers but take longer; for smithing, 10 000 is usually enough.
 
-## How to use
+All calculations happen in your browser; nothing is sent anywhere.
 
-Open the [online version](https://wurmaper.github.io/wurm-grinder/) in any browser. It is
-always up to date.
+There used to be a Windows `.exe` as well. It is discontinued: 1.4.0 was the last version, and only the
+online version gets updates.
 
-To run it on your own computer (Windows):
+## Running it yourself
 
-1. Download the latest [Release](../../releases) and unzip the whole archive.
-2. Double-click `Grinder.exe`. Your browser opens with the calculator. Nothing to install.
-3. When you are done, close the browser tab. The program quits by itself about 10 minutes
-   later.
-
-Windows SmartScreen may warn about an unknown publisher the first time, because the `.exe`
-is not code-signed: **More info → Run anyway**.
-
-## Updating
-
-For the downloaded version: the page shows a notice when a newer release exists. Double-click `Update.exe` to install
-it: it downloads the release from GitHub, closes the running calculator and replaces the
-files. Nothing else in the folder is deleted.
-
-The only thing the program contacts on the internet is GitHub, to look for new releases.
-All calculations happen on your computer.
-
-## Running from source
-
-Needs Python 3.7 or newer and a web browser, no other dependencies. Works on Windows, Linux
-and macOS.
+The page is in [source_code/app](source_code/app), with no build step. It uses a Web Worker, which browsers do not
+run from a local file, so serve the folder with any web server, for example:
 
 ```
-cd source_code
-python grinder.py
+cd source_code/app
+python -m http.server
 ```
-
-The updater is Windows-only; from source, pull the repository instead.
-
-## Building the .exe yourself
-
-```
-pip install pyinstaller
-cd source_code
-python build_exe.py
-```
-
-This writes the finished distribution to [release/](release). The version comes from
-`APP_VERSION` in `source_code/grinder.py`.
 
 ## Licence
 
