@@ -249,6 +249,12 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
 
 var KINDLING = 1;
 var REED_PEN = 10;
+// Repairable items as "difficulty x weight factor"; the names are in compiled.v60g.js.
+var REPAIRS = ['1x1', '5x1', '10x1', '15x1', '20x1', '25x1', '30x1', '30x2', '35x1', '40x1', '40x3', '45x1', '50x1', '50x3', '55x1', '60x1', '60x3', '65x1', '65x3', '70x1', '70x2', '70x3', '80x1', '95x1'];
+function repairTarget(p) {
+    var parts = String(p.item).split('x');
+    return p.item === 'custom' ? { difficulty: Math.max(1, p.difficulty || 1), weight: 1 } : { difficulty: +parts[0], weight: +parts[1] };
+}
 var calculator = {
     fixed: function fixed(_ref2) {
         var skill = _ref2.skill,
@@ -394,6 +400,10 @@ var calculator = {
     reed_pen: function reed_pen(p) {
         var bonus = Math.max(-10, rollGaussian(p.skill, REED_PEN));
         return skillCheck({ skill: p.skill, difficulty: REED_PEN + p.alcohol, bonus: bonus, ql: p.tool_ql, signedBonus: true, runeCheck: p.rune_check });
+    },
+    // Repairing an item (Item.repair): one roll every second, no tool, the difficulty is that of creating the item.
+    repairing: function repairing(p) {
+        return rollGaussian(Math.max(1, p.skill), repairTarget(p).difficulty);
     },
     woodcutting_ql: function woodcutting_ql(_ref9) {
         var skill = _ref9.skill,
@@ -918,7 +928,46 @@ function getReedPenHint(p) {
     return { reedPen: true, now: now, ok: !alcohol && !knife, alcohol: alcohol, knife: knife, second: second };
 }
 
+// ---- Repairing: skillgain rolls per repair for every item ----
+// Item.getRepairTime: the time, and with it the number of rolls, grows with the damage and with the chance to fail.
+function successChance(skill, difficulty) {
+    if (skill > 99) {
+        var c = Math.pow(skill, 3) - Math.pow(difficulty, 3);
+        return Math.max(0, Math.min(100, (c / 50000 + (skill - difficulty)) / 2 + 50 + 0.5 * (skill - difficulty)));
+    }
+    var hit = 0, sum = 0;
+    eachOutcome(Math.max(1, Math.floor(skill)), Math.floor(difficulty), function (r, q) {
+        sum += q;
+        hit += r > 0 ? q : 0;
+    });
+    return Math.floor(100 * hit / sum);
+}
+function getRepairHint(p) {
+    if (!(p.skill > 0) || !(p.damage > 0) || !(p.item_ql > 0)) {
+        return null;
+    }
+    var damage = Math.min(100, p.damage);
+    var lost = Math.min(100, p.item_ql) * (1 - Math.max(1, 100 - damage) / 100);
+    function row(target, metal) {
+        var time = Math.floor(Math.max(20, (damage + lost) * target.weight / 4 * (100 - successChance(p.skill, target.difficulty))) * metal);
+        var gain = binnedGain([[0, 1]], target.difficulty, p.skill, function () { return p.skill; });
+        var rolls = Math.max(1, Math.floor(time / 10));
+        return { difficulty: target.difficulty, weight: target.weight, gain: gain, rolls: rolls, total: rolls * gain / 100 };
+    }
+    var rows = REPAIRS.map(function (key) {
+        var r = row(repairTarget({ item: key }), 1);
+        r.key = key;
+        return r;
+    });
+    var best = Math.max.apply(null, rows.map(function (r) { return r.gain; }));
+    rows.sort(function (a, b) { return b.total - a.total; });
+    return { repair: true, item: p.item, mine: row(repairTarget(p), p.metal || 1), best: best, rows: rows };
+}
+
 function hintFor(data) {
+    if (data.kind === 'repairing') {
+        return getRepairHint(data.params);
+    }
     if (data.kind === 'reed_pen') {
         return getReedPenHint(data.params);
     }

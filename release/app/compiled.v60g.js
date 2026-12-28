@@ -2676,6 +2676,81 @@ var ReedPenInputs = React.createClass({
     }
 });
 
+// "difficulty x weight factor": items over 200 kg take twice, over 300 kg three times as long to repair.
+var repairNames = {
+    '1x1': 'mallet, butchering knife', '5x1': 'horseshoe, bucket, short bow', '10x1': 'hammer, rake, carving knife', '15x1': 'bridle, quiver, grooming brush',
+    '20x1': 'satchel, water skin, pliers, shovel, pickaxe', '25x1': 'sickle, metal brush, great helm', '30x1': 'saddle, saddle seat, longsword, lantern',
+    '30x2': 'large cart, creature / ship transporter', '35x1': 'huge axe, chain coif', '40x1': 'backpack, ring, necklace, spear', '40x3': 'corbita',
+    '45x1': 'meditation rug, plate leggings, chain sleeve', '50x1': 'breast plate, chain pants, picnic basket', '50x3': 'cog, kiln', '55x1': 'triangular sail',
+    '60x1': 'large saddle, large saddle seat, chain barding', '60x3': 'knarr', '65x1': 'chain jacket, fine meditation rug, square sail', '65x3': 'smelter',
+    '70x1': 'drake hide jacket', '70x2': 'wagon', '70x3': 'caravel', '80x1': 'beautiful meditation rug', '95x1': 'exquisite meditation rug'
+};
+
+var RepairingInputs = React.createClass({
+    displayName: 'RepairingInputs',
+
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
+
+    onSubmit: function onSubmit(evt) {
+        _actions2.default.recalc();
+        evt.preventDefault();
+    },
+    render: function render() {
+        var s = this.state;
+        var items = Object.keys(repairNames).map(function (k) {
+            return [k, parseInt(k, 10) + ' \u2013 ' + repairNames[k]];
+        }).concat([['custom', 'other item (enter its difficulty)']]);
+        var metals = [['1', 'iron, silver, brass or not metal'], ['1.1', 'lead (+10% time)'], ['1.075', 'copper (+7.5%)'], ['1.05', 'zinc, gold (+5%)'], ['1.025', 'tin (+2.5%)'],
+            ['0.975', 'steel, bronze (\u22122.5%)'], ['0.95', 'glimmersteel, seryll (\u22125%)'], ['0.9', 'adamantine (\u221210%)']];
+        return React.createElement(
+            'form',
+            { onSubmit: this.onSubmit },
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { label: 'Repairing', skill: s.skill })),
+                React.createElement(Col, { md: 5 }, bonusSelect('Item (difficulty)', 'item', s.item, items)),
+                s.item === 'custom' ? React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Difficulty', name: 'difficulty', value: s.difficulty })) : null
+            ),
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Damage', name: 'damage', value: s.damage })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Item QL', name: 'item_ql', value: s.item_ql })),
+                React.createElement(Col, { md: 3 }, bonusSelect('Material', 'metal', s.metal, metals, true))
+            ),
+            React.createElement('p', { className: 'text-muted' }, 'Repairing gives one skill roll every second. The harder the item is for your skill, the longer the same damage takes to repair, so it gives more rolls.'),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
+        );
+    }
+});
+
+exports.renderRepair = function renderRepair(hint) {
+    var cell = function cell(tag, text, key) {
+        return React.createElement(tag, { key: key }, text);
+    };
+    var fixed = function fixed(x) {
+        return x < 10 ? x.toFixed(1) : String(Math.round(x));
+    };
+    var mine = hint.mine;
+    return React.createElement(
+        'div',
+        { id: 'hint' },
+        React.createElement('p', null, React.createElement('strong', null, 'This repair: '), 'about ' + mine.rolls + (mine.rolls === 1 ? ' second and roll, ' : ' seconds and rolls, ') +
+            fixed(mine.total) + ' of them in the skillgain range.'),
+        React.createElement('p', null, React.createElement('strong', null, 'What to repair at this skill'), ', for the same damage and QL. The items at the top give the most skillgain from one repair. ' +
+            'Skillgain per roll shows how good each second is; items marked * are within 5 points of the best (' + Math.round(hint.best) + '%).'),
+        React.createElement('table', { className: 'table table-condensed', id: 'repairs' },
+            React.createElement('thead', null, React.createElement('tr', null, ['Item', 'Difficulty', 'Skillgain per roll', 'Rolls', 'Skillgain rolls per repair'].map(function (t) { return cell('th', t, t); }))),
+            React.createElement('tbody', null, hint.rows.map(function (r) {
+                return React.createElement('tr', { key: r.key, className: r.key === hint.item ? 'info' : '' }, [
+                    repairNames[r.key], r.difficulty, Math.round(r.gain) + '%' + (r.gain >= hint.best - 5 ? ' *' : ''), r.rolls, fixed(r.total)
+                ].map(function (t, i) { return cell('td', t, i); }));
+            }))),
+        React.createElement('p', { className: 'text-muted' }, 'The table assumes iron or a non-metal item. Vehicles, ships, the kiln and the smelter take 2 or 3 times as long because of their weight. Each repair of a damaged item lowers its QL a little; rare items lose less.')
+    );
+};
+
 var WoodcuttingQLInputs = React.createClass({
     displayName: 'WoodcuttingQLInputs',
 
@@ -3928,6 +4003,7 @@ var Inputs = React.createClass({
             chopping: React.createElement(ChoppingInputs, null),
             kindling: React.createElement(KindlingInputs, null),
             reed_pen: React.createElement(ReedPenInputs, null),
+            repairing: React.createElement(RepairingInputs, null),
             woodcutting_ql: React.createElement(WoodcuttingQLInputs, null),
             imping: React.createElement(ImpingInputs, null),
             smithing_ql: React.createElement(SmithingQLInputs, null),
@@ -4010,6 +4086,9 @@ var woodNames = { 2: 'Birch/pine', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/lin
 function renderHint(hint) {
     if (!hint) {
         return null;
+    }
+    if (hint.repair) {
+        return (0, _inputs.renderRepair)(hint);
     }
     if (hint.reedPen) {
         return React.createElement('div', null, renderHintBox(hint), React.createElement('p', { id: 'second' },
@@ -4170,6 +4249,11 @@ var App = React.createClass({
                             'option',
                             { value: 'reed_pen' },
                             'Carving knife (reed pen, skillgain)'
+                        ),
+                        React.createElement(
+                            'option',
+                            { value: 'repairing' },
+                            'Repairing (skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4460,7 +4544,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=17');
+var worker = new Worker('worker.v60g.js?v=18');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4605,6 +4689,14 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
                 tool: 'axe',
                 tool_ql: 1,
                 tool_skill: 50
+            },
+            repairing: {
+                skill: 50,
+                item: '45x1',
+                difficulty: 45,
+                damage: 10,
+                item_ql: 50,
+                metal: 1
             },
             reed_pen: {
                 rune_check: 0,

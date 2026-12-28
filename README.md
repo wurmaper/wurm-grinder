@@ -11,9 +11,10 @@ The original Grinder was written by another Wurm player. This is a modified vers
 ## Features
 
 - **Simulations:** channeling, mining, farming, digging, meditation, creation, woodcutting,
-  chopping up logs, making kindling, carving reed pens, imping, smithing, taming, filleting, pruning and shearing.
+  chopping up logs, making kindling, carving reed pens, repairing, imping, smithing, taming, filleting, pruning and shearing.
 - **Hints** for channeling, mining, filleting, chopping up logs, kindling and reed pens: what to change to get
   more rolls in the skillgain range.
+- **What to repair:** which items give the most Repairing skillgain at your skill.
 - **Tool runes** that raise the effective skill on skill checks.
 - **Channeling details:** deity, altar and other bonuses, Benediction, recasting over an
   existing enchant, and wounds as spell targets.
