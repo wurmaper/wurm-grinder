@@ -1,8 +1,10 @@
 # Grinder
 
 Simulates skill checks in the sandbox game **Wurm Online** and shows how often a roll gives
-skillgain, how often it succeeds and what quality comes out. Runs locally in your browser,
-distributed as a Windows `.exe`.
+skillgain, how often it succeeds and what quality comes out.
+
+**Use it online: https://wurmaper.github.io/wurm-grinder/** - or download it as a Windows
+`.exe` that works offline.
 
 The original Grinder was written by another Wurm player. This is a modified version of it.
 
@@ -22,6 +24,11 @@ numbers but take longer; for smithing, 10 000 is usually enough.
 
 ## How to use
 
+Open the [online version](https://wurmaper.github.io/wurm-grinder/) in any browser. It is
+always up to date.
+
+To run it on your own computer (Windows):
+
 1. Download the latest [Release](../../releases) and unzip the whole archive.
 2. Double-click `Grinder.exe`. Your browser opens with the calculator. Nothing to install.
 3. When you are done, close the browser tab. The program quits by itself about 10 minutes
@@ -32,7 +39,7 @@ is not code-signed: **More info → Run anyway**.
 
 ## Updating
 
-The page shows a notice when a newer release exists. Double-click `Update.exe` to install
+For the downloaded version: the page shows a notice when a newer release exists. Double-click `Update.exe` to install
 it: it downloads the release from GitHub, closes the running calculator and replaces the
 files. Nothing else in the folder is deleted.
 
@@ -62,7 +69,9 @@ python build_exe.py
 This writes the finished distribution to [release/](release). The version comes from
 `APP_VERSION` in `source_code/grinder.py`.
 
-## Third-party libraries
+## Licence
+
+[GNU Affero General Public License v3](LICENSE).
 
 React, React-Bootstrap, Reflux, D3 and Bootstrap are included in `source_code/app/` and stay
 under their own licences.

@@ -26,7 +26,11 @@ FILES
     Grinder.exe    starts the calculator
     Update.exe     downloads and installs newer releases
     app            the calculator itself
+    LICENSE        GNU Affero General Public License v3
     version.txt    installed version, used by Update.exe
+
+ONLINE VERSION
+    https://wurmaper.github.io/wurm-grinder/
 
 SOURCE
     https://github.com/wurmaper/wurm-grinder

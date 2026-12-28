@@ -33,6 +33,7 @@ ICON = os.path.join(ROOT, "icon.ico")
 
 # Copied next to the .exe files so the distribution is self-contained.
 STATIC_FILES = [
+    "LICENSE",
     "README.txt",
 ]
 
