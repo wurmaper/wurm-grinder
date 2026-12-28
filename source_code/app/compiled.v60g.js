@@ -2642,7 +2642,8 @@ var KindlingInputs = React.createClass({
                 React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Tool QL', name: 'tool_ql', value: s.tool_ql })),
                 s.tool === 'other' ? React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Tool skill', name: 'tool_skill', value: s.tool_skill })) : null
             ),
-            React.createElement('p', { className: 'text-muted' }, 'Any wood works. Alcohol level shown when you drink: \u201ctipsy\u201d from 10, \u201cgetting drunk\u201d from 20, \u201cdrunk\u201d from 30, \u201creally really drunk\u201d from 60. It drops by 1 every 20 seconds.'),
+            React.createElement('p', { className: 'text-muted' }, 'Make kindling from logs, wood scrap or planks (planks only with a carving knife). Any kind of wood works. One kindling takes 1.5 kg, so scrap combined into one big piece lasts longer than a log. Branches train Carpentry instead of Woodcutting.'),
+            React.createElement('p', { className: 'text-muted' }, 'Alcohol level shown when you drink: \u201ctipsy\u201d from 10, \u201cgetting drunk\u201d from 20, \u201cdrunk\u201d from 30, \u201creally really drunk\u201d from 60. It drops by 1 every 20 seconds.'),
             React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
         );
     }
