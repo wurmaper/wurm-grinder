@@ -2648,6 +2648,33 @@ var KindlingInputs = React.createClass({
     }
 });
 
+var ReedPenInputs = React.createClass({
+    displayName: 'ReedPenInputs',
+
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
+
+    onSubmit: function onSubmit(evt) {
+        _actions2.default.recalc();
+        evt.preventDefault();
+    },
+    render: function render() {
+        var s = this.state;
+        return React.createElement(
+            'form',
+            { onSubmit: this.onSubmit },
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { label: 'Carving knife', skill: s.skill })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Alcohol level (0\u2013100)', name: 'alcohol', value: s.alcohol })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Knife QL', name: 'tool_ql', value: s.tool_ql }))
+            ),
+            React.createElement('p', { className: 'text-muted' }, 'Use a carving knife on reed plants. Alcohol level shown when you drink: \u201ctipsy\u201d from 10, \u201cgetting drunk\u201d from 20, \u201cdrunk\u201d from 30, \u201creally really drunk\u201d from 60. It drops by 1 every 20 seconds.'),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
+        );
+    }
+});
+
 var WoodcuttingQLInputs = React.createClass({
     displayName: 'WoodcuttingQLInputs',
 
@@ -3899,6 +3926,7 @@ var Inputs = React.createClass({
             creation: React.createElement(CreationInputs, null),
             chopping: React.createElement(ChoppingInputs, null),
             kindling: React.createElement(KindlingInputs, null),
+            reed_pen: React.createElement(ReedPenInputs, null),
             woodcutting_ql: React.createElement(WoodcuttingQLInputs, null),
             imping: React.createElement(ImpingInputs, null),
             smithing_ql: React.createElement(SmithingQLInputs, null),
@@ -3982,10 +4010,19 @@ function renderHint(hint) {
     if (!hint) {
         return null;
     }
+    if (hint.reedPen) {
+        return React.createElement('div', null, renderHintBox(hint), React.createElement('p', { id: 'second' },
+            'The results above are for the main roll. Each reed pen also gives a second Carving knife roll: skillgain approx. ' +
+            Math.round(hint.second) + '%. Alcohol and knife QL do not change it.'));
+    }
+    return renderHintBox(hint);
+}
+
+function renderHintBox(hint) {
     if (hint.ok) {
         return React.createElement('div', { className: 'alert alert-success', id: 'hint' }, 'Skillgain is optimal.');
     }
-    if (hint.filet || hint.mining || hint.chopping || hint.kindling) {
+    if (hint.filet || hint.mining || hint.chopping || hint.kindling || hint.reedPen) {
         var line = function line(l, name, verbUp, verbDown) {
             return l ? React.createElement('li', { key: name }, (l.up ? verbUp : verbDown) + ' ' + name + ' to ' + span1(l.from, l.to) + ' \u2192 skillgain approx. ' + Math.round(l.gain) + '%') : null;
         };
@@ -4022,7 +4059,7 @@ function renderHint(hint) {
 }
 
 // Tool that can hold a "skill checks" rune; modes without an entry have no such field.
-var runeTools = { mining: 'pickaxe', mining_ql: 'pickaxe', farming: 'rake', digging: 'shovel', creation: 'tool', chopping: 'hatchet / saw', kindling: 'tool', woodcutting_ql: 'hatchet / saw', imping: 'tool', smithing_ql: 'hammer', fileting: 'knife', forestry: 'sickle', shearing: 'scissors' };
+var runeTools = { mining: 'pickaxe', mining_ql: 'pickaxe', farming: 'rake', digging: 'shovel', creation: 'tool', chopping: 'hatchet / saw', kindling: 'tool', reed_pen: 'knife', woodcutting_ql: 'hatchet / saw', imping: 'tool', smithing_ql: 'hammer', fileting: 'knife', forestry: 'sickle', shearing: 'scissors' };
 
 var RuneInput = React.createClass({
     displayName: 'RuneInput',
@@ -4127,6 +4164,11 @@ var App = React.createClass({
                             'option',
                             { value: 'woodcutting_ql' },
                             'Woodcutting (cutting down, resulting ql)'
+                        ),
+                        React.createElement(
+                            'option',
+                            { value: 'reed_pen' },
+                            'Carving knife (reed pen, skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4417,7 +4459,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=16');
+var worker = new Worker('worker.v60g.js?v=17');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4562,6 +4604,12 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
                 tool: 'axe',
                 tool_ql: 1,
                 tool_skill: 50
+            },
+            reed_pen: {
+                rune_check: 0,
+                skill: 50,
+                alcohol: 0,
+                tool_ql: 1
             },
             woodcutting_ql: {
                 rune_check: 0,

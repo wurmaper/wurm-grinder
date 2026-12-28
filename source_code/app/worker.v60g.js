@@ -248,6 +248,7 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
 }
 
 var KINDLING = 1;
+var REED_PEN = 10;
 var calculator = {
     fixed: function fixed(_ref2) {
         var skill = _ref2.skill,
@@ -387,6 +388,12 @@ var calculator = {
     kindling: function kindling(p) {
         var bonus = p.tool === 'other' && p.tool_skill > 0 ? Math.max(-10, rollGaussian(p.tool_skill, KINDLING)) : 0;
         return skillCheck({ skill: p.skill, difficulty: KINDLING + p.alcohol, bonus: bonus, ql: p.tool_ql, signedBonus: true, runeCheck: p.rune_check });
+    },
+    // Making a reed pen (SimpleCreationEntry): the created item's skill and the tool's skill are both Carving knife.
+    // First comes the tool's roll (sober, difficulty 10, knife QL ignored), then the main one with that roll as a bonus.
+    reed_pen: function reed_pen(p) {
+        var bonus = Math.max(-10, rollGaussian(p.skill, REED_PEN));
+        return skillCheck({ skill: p.skill, difficulty: REED_PEN + p.alcohol, bonus: bonus, ql: p.tool_ql, signedBonus: true, runeCheck: p.rune_check });
     },
     woodcutting_ql: function woodcutting_ql(_ref9) {
         var skill = _ref9.skill,
@@ -895,7 +902,26 @@ function getKindlingHint(p) {
     return { kindling: true, now: now, ok: !alcohol && !tool, alcohol: alcohol, tool: tool };
 }
 
+// ---- Reed pen hint: alcohol level or knife QL; also the chance of the knife's own roll ----
+function getReedPenHint(p) {
+    if (!(p.skill > 0) || !(p.tool_ql > 0) || !(p.alcohol >= 0)) {
+        return null;
+    }
+    var bins = rollBins(p.skill, REED_PEN);
+    function chance(ql, alcohol) {
+        return binnedGain(bins, REED_PEN + alcohol, p.skill, function (r) { return withRune(effectiveWithItem(p.skill, ql, Math.max(-10, r), true), p.rune_check); });
+    }
+    var now = chance(p.tool_ql, p.alcohol);
+    var alcohol = lever(0, 100, p.alcohol, now, function (a) { return chance(p.tool_ql, a); });
+    var knife = lever(1, 100, p.tool_ql, now, function (ql) { return chance(ql, p.alcohol); });
+    var second = binnedGain([[0, 1]], REED_PEN, p.skill, function () { return p.skill; });
+    return { reedPen: true, now: now, ok: !alcohol && !knife, alcohol: alcohol, knife: knife, second: second };
+}
+
 function hintFor(data) {
+    if (data.kind === 'reed_pen') {
+        return getReedPenHint(data.params);
+    }
     if (data.kind === 'kindling') {
         return getKindlingHint(data.params);
     }
