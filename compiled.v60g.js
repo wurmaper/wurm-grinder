@@ -2562,6 +2562,80 @@ var repairNames = {
     '80': 'beautiful meditation rug', '95': 'exquisite meditation rug'
 };
 
+// Activities that train Body stamina: kind + difficulty, the same keys as in the worker.
+var staminaNames = {
+    mine1: 'Mining: surface rock, tunneling', mine2: 'Mining: cave rock, zinc', mine3: 'Mining: iron', mine10: 'Mining: tin', mine20: 'Mining: copper, slate, lead', mine30: 'Mining: rock salt', mine35: 'Mining: silver',
+    mine40: 'Mining: gold, marble, reinforced wall', mine45: 'Mining: sandstone',
+    dig0: 'Digging: dirt', dig10: 'Digging: sand, moss', dig20: 'Digging: clay, tundra', dig30: 'Digging: marsh', dig35: 'Digging: tar', dig40: 'Digging: steppe', flat30: 'Flattening, leveling', pave40: 'Removing pavement',
+    log2: 'Chopping up logs: birch, pine', log4: 'Chopping up logs: maple', log5: 'Chopping up logs: cedar, fir', log12: 'Chopping up logs: chestnut, linden', log15: 'Chopping up logs: walnut', log18: 'Chopping up logs: willow', log20: 'Chopping up logs: oak',
+    fell2: 'Cutting down trees: very old', fell6: 'Cutting down trees: old', fell10: 'Cutting down trees: mature', fell14: 'Cutting down trees: young',
+    kind1: 'Making kindling', mill5: 'Milling: flour', mill10: 'Milling: spices', mill15: 'Milling: cornflour, breadcrumbs', mill25: 'Milling: cocoa', mill50: 'Milling: salt from rock salt'
+};
+
+var StaminaInputs = React.createClass({
+    displayName: 'StaminaInputs',
+
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
+
+    onSubmit: function onSubmit(evt) {
+        _actions2.default.recalc();
+        evt.preventDefault();
+    },
+    render: function render() {
+        var s = this.state;
+        return React.createElement(
+            'form',
+            { onSubmit: this.onSubmit },
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { label: 'Body stamina', skill: s.skill })),
+                React.createElement(Col, { md: 5 }, bonusSelect('Activity (difficulty)', 'activity', s.activity, Object.keys(staminaNames).map(function (k) {
+                    return [k, staminaNames[k] + ' (' + (/^dig/.test(k) ? +k.slice(3) + 1 + ' + slope / 5' : k.replace(/^[a-z]+/, '')) + ')'];
+                }))),
+                /^dig/.test(s.activity) ? React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Steepest slope', name: 'digging_slope', value: s.digging_slope })) : null
+            ),
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Digging skill', name: 'digging', value: s.digging })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Milling skill', name: 'milling', value: s.milling })),
+                React.createElement(Col, { md: 3 }, React.createElement(_inputWidgets.FloatInput, { label: 'Alcohol level (0\u2013100)', name: 'alcohol', value: s.alcohol }))
+            ),
+            React.createElement('p', { className: 'text-muted' }, 'Body stamina has its own roll with every Mining, Digging, Woodcutting and Milling roll. Only the difficulty matters: tool QL, runes, enchants and bonuses do not change it. ' +
+                'Digging skill limits the slope you can dig, Milling skill gives extra rolls when grinding rock salt, and alcohol raises the difficulty of kindling and milling only.'),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
+        );
+    }
+});
+
+exports.renderStamina = function renderStamina(hint) {
+    var range = function range(a) {
+        var x = +a[0].toFixed(1), y = +a[1].toFixed(1);
+        return x === y ? String(x) : x + '\u2013' + y;
+    };
+    var cells = function cells(tag, list) {
+        return list.map(function (t, i) { return React.createElement(tag, { key: i }, t); });
+    };
+    var good = hint.speed >= 0.95;
+    return React.createElement(
+        'div',
+        { id: 'hint' },
+        React.createElement('div', { className: 'alert alert-' + (good ? 'success' : 'warning') },
+            React.createElement('strong', null, 'Best difficulty at this Body stamina: ' + range([hint.from, hint.to])), ' (skillgain approx. ' + Math.round(hint.best) + '%). ' +
+            'Your choice: difficulty ' + range([hint.difficulty, hint.difficulty]) + ', skillgain approx. ' + Math.round(hint.now) + '%, ' + Math.round(100 * hint.speed) + '% of the best speed.' +
+            (hint.tooSteep ? ' Your Digging skill allows slopes up to ' + hint.tooSteep + '.' : '')),
+        React.createElement('p', null, React.createElement('strong', null, 'What to do at this Body stamina'), ', best first. Speed is the skillgain for the same time spent, compared with the best activity. Digging is shown with the best slopes your Digging skill allows.'),
+        React.createElement('table', { className: 'table table-condensed', id: 'activities' },
+            React.createElement('thead', null, React.createElement('tr', null, cells('th', ['Activity', 'Slope', 'Difficulty', 'Skillgain per roll', 'Speed']))),
+            React.createElement('tbody', null, hint.rows.map(function (r) {
+                return React.createElement('tr', { key: r.key, className: r.key === hint.activity ? 'info' : '' },
+                    cells('td', [staminaNames[r.key], r.slope ? range(r.slope) : '', range(r.difficulty), Math.round(r.gain) + '%', Math.round(100 * r.speed / hint.fastest) + '%']));
+            }))),
+        React.createElement('p', { className: 'text-muted' }, 'Kindling and milling count only a third of the action time. Grinding rock salt gives 2 to 4 rolls per action, depending on Milling. Speed assumes that a longer action gives proportionally more skillgain.')
+    );
+};
+
 var RepairingInputs = React.createClass({
     displayName: 'RepairingInputs',
 
@@ -3956,6 +4030,7 @@ var Inputs = React.createClass({
             chopping: React.createElement(ChoppingInputs, null),
             kindling: React.createElement(KindlingInputs, null),
             reed_pen: React.createElement(ReedPenInputs, null),
+            stamina: React.createElement(StaminaInputs, null),
             repairing: React.createElement(RepairingInputs, null),
             repair_loss: React.createElement(RepairLossInputs, null),
             woodcutting_ql: React.createElement(WoodcuttingQLInputs, null),
@@ -4047,6 +4122,9 @@ function renderHint(hint) {
     }
     if (hint.repair) {
         return (0, _inputs.renderRepair)(hint);
+    }
+    if (hint.stamina) {
+        return (0, _inputs.renderStamina)(hint);
     }
     if (hint.reedPen) {
         return React.createElement('div', null, renderHintBox(hint), React.createElement('p', { id: 'second' },
@@ -4217,6 +4295,11 @@ var App = React.createClass({
                             'option',
                             { value: 'repairing' },
                             'Repairing (skillgain)'
+                        ),
+                        React.createElement(
+                            'option',
+                            { value: 'stamina' },
+                            'Body stamina (skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4512,7 +4595,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=21');
+var worker = new Worker('worker.v60g.js?v=22');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4660,6 +4743,14 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
                 tool: 'axe',
                 tool_ql: 1,
                 tool_skill: 50
+            },
+            stamina: {
+                skill: 30,
+                activity: 'mine3',
+                digging_slope: 0,
+                digging: 50,
+                milling: 50,
+                alcohol: 0
             },
             repair_loss: {
                 skill: 50,
