@@ -247,6 +247,10 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
     return Math.max(Math.min(99.999, power + bonus), 1);
 }
 
+// Difficulty of digging: the tile, 1 and every full 5 of the steepest slope at the corner. Flattening is always 30.
+function digDifficulty(tile, slope) {
+    return tile === 'flat' ? 30 : 1 + Math.floor(Math.max(0, slope || 0) / 5) + parseFloat(tile);
+}
 var KINDLING = 1;
 var REED_PEN = 10;
 // Difficulties of repairable items that are quick to make in bulk; the names are in compiled.v60g.js.
@@ -307,6 +311,10 @@ var calculator = {
             pick_ql = _ref3.pick_ql,
             pick_skill = _ref3.pick_skill;
 
+        // The Pickaxe skill has its own roll with the same difficulty and QL, without any bonus.
+        if (_ref3.which === 'pickaxe') {
+            return skillCheck({ skill: skill, ql: pick_ql, difficulty: difficulty, runeCheck: _ref3.rune_check });
+        }
         var bonus = skillCheck({ skill: pick_skill, ql: pick_ql, difficulty: difficulty, runeCheck: _ref3.rune_check }) / 5;
         return skillCheck({ skill: skill, difficulty: difficulty, bonus: bonus, ql: pick_ql, signedBonus: true, runeCheck: _ref3.rune_check });
     },
@@ -345,17 +353,10 @@ var calculator = {
 
         return skillCheck({ skill: skill, ql: rake_ql, difficulty: difficulty, bonus: bonus, runeCheck: _ref5.rune_check });
     },
-    digging: function digging(_ref6) {
-        var skill = _ref6.skill,
-            difficulty = _ref6.difficulty,
-            digging_slope = _ref6.digging_slope,
-            shovel_ql = _ref6.shovel_ql;
-
-        difficulty += 1 + digging_slope / 5;
-
-        var effective_digging = withRune(effectiveWithItem(skill, shovel_ql, 0), _ref6.rune_check);
-        var power = rollGaussian(effective_digging, difficulty);
-        return power;
+    // Digging and Shovel roll separately, with the same difficulty and QL and no bonus (Terraforming.dig, Flattening),
+    // so one formula serves both.
+    digging: function digging(p) {
+        return rollGaussian(withRune(effectiveWithItem(p.skill, p.shovel_ql, 0), p.rune_check), digDifficulty(p.difficulty, p.digging_slope));
     },
     meditation: function meditation(_ref7) {
         var skill = _ref7.skill,
@@ -897,12 +898,15 @@ function getFiletHint(p) {
 
 // ---- Mining hint: pickaxe QL or another vein ----
 // Without glimmersteel (55) and adamantine (60): practically absent in WO, and the veins are small.
-var VEINS = [2, 3, 10, 20, 30, 35, 40, 45];
+var VEINS = [1, 2, 3, 10, 20, 30, 35, 40, 45];
 function getMiningHint(p) {
-    if (!(p.skill > 0) || !(p.pick_ql > 0) || !(p.pick_skill > 0)) {
+    if (!(p.skill > 0) || !(p.pick_ql > 0) || p.which !== 'pickaxe' && !(p.pick_skill > 0)) {
         return null;
     }
     function chance(ql, d) {
+        if (p.which === 'pickaxe') {
+            return binnedGain([[0, 1]], d, p.skill, function () { return withRune(effectiveWithItem(p.skill, ql, 0), p.rune_check); });
+        }
         return binnedGain(rollBins(withRune(effectiveWithItem(p.pick_skill, ql, 0), p.rune_check), d), d, p.skill, function (r) {
             return withRune(effectiveWithItem(p.skill, ql, r / 5, true), p.rune_check);
         });
@@ -913,6 +917,31 @@ function getMiningHint(p) {
     var best = Math.max.apply(null, gains);
     var veins = best > now + 1 ? { list: VEINS.filter(function (d, i) { return gains[i] >= best - 1; }), gain: best } : null;
     return { mining: true, now: now, ok: !pick && !veins, pick: pick, veins: veins };
+}
+
+// ---- Digging hint: shovel QL, slope or another tile ----
+var TILES = ['0', '10', '20', '30', '35', '40', 'flat'];
+function getDiggingHint(p) {
+    if (!(p.skill > 0) || !(p.shovel_ql > 0) || !(p.digging_slope >= 0)) {
+        return null;
+    }
+    function chance(ql, tile, slope) {
+        return binnedGain([[0, 1]], digDifficulty(tile, slope), p.skill, function () { return withRune(effectiveWithItem(p.skill, ql, 0), p.rune_check); });
+    }
+    var flat = p.difficulty === 'flat';
+    var now = chance(p.shovel_ql, p.difficulty, p.digging_slope);
+    var shovel = lever(1, 100, p.shovel_ql, now, function (ql) { return chance(ql, p.difficulty, p.digging_slope); });
+    // Digging allows slopes up to 3 x Digging skill; the difficulty changes every 5.
+    var top = Math.floor((p.which === 'shovel' ? 300 : Math.max(10, 3 * p.skill)) / 5);
+    var slope = flat ? null : lever(0, top, Math.min(top, Math.floor(p.digging_slope / 5)), now, function (s) { return chance(p.shovel_ql, p.difficulty, 5 * s); });
+    if (slope) {
+        slope.from *= 5;
+        slope.to *= 5;
+    }
+    var gains = TILES.map(function (d) { return chance(p.shovel_ql, d, p.digging_slope); });
+    var best = Math.max.apply(null, gains);
+    var tiles = best > now + 1 ? { list: TILES.filter(function (d, i) { return gains[i] >= best - 1; }), gain: best } : null;
+    return { digging: true, now: now, ok: !shovel && !slope && !tiles, shovel: shovel, slope: slope, tiles: tiles };
 }
 
 // ---- Log chopping hint: tool QL or another wood ----
@@ -1057,6 +1086,9 @@ function hintFor(data) {
     }
     if (data.kind === 'mining') {
         return getMiningHint(data.params);
+    }
+    if (data.kind === 'digging') {
+        return getDiggingHint(data.params);
     }
     return data.kind === 'fileting' ? getFiletHint(data.params) : null;
 }
