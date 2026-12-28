@@ -2676,14 +2676,13 @@ var ReedPenInputs = React.createClass({
     }
 });
 
-// "difficulty x weight factor": items over 200 kg take twice, over 300 kg three times as long to repair.
+// Quick to make in bulk, by difficulty. Items marked \u2020 can be created at a high QL.
 var repairNames = {
-    '1x1': 'mallet, butchering knife', '5x1': 'horseshoe, bucket, short bow', '10x1': 'hammer, rake, carving knife', '15x1': 'bridle, quiver, grooming brush',
-    '20x1': 'satchel, water skin, pliers, shovel, pickaxe', '25x1': 'sickle, metal brush, great helm', '30x1': 'saddle, saddle seat, longsword, lantern',
-    '30x2': 'large cart, creature / ship transporter', '35x1': 'huge axe, chain coif', '40x1': 'backpack, ring, necklace, spear', '40x3': 'corbita',
-    '45x1': 'meditation rug, plate leggings, chain sleeve', '50x1': 'breast plate, chain pants, picnic basket', '50x3': 'cog, kiln', '55x1': 'triangular sail',
-    '60x1': 'large saddle, large saddle seat, chain barding', '60x3': 'knarr', '65x1': 'chain jacket, fine meditation rug, square sail', '65x3': 'smelter',
-    '70x1': 'drake hide jacket', '70x2': 'wagon', '70x3': 'caravel', '80x1': 'beautiful meditation rug', '95x1': 'exquisite meditation rug'
+    '1': 'mallet\u2020, butchering knife', '5': 'horseshoe, cloth glove, leather belt', '10': 'carving knife\u2020, hammer, rake', '15': 'quiver, grooming brush',
+    '20': 'satchel, water skin, pliers', '25': 'sickle, metal brush, leather sleeve', '30': 'saddle seat, leather jacket', '35': 'plate sabaton, chain coif',
+    '40': 'backpack, ring', '45': 'meditation rug, plate leggings, chain sleeve', '50': 'chain pants, breast plate',
+    '60': 'large saddle seat', '65': 'fine meditation rug, chain jacket',
+    '80': 'beautiful meditation rug', '95': 'exquisite meditation rug'
 };
 
 var RepairingInputs = React.createClass({
@@ -2698,7 +2697,7 @@ var RepairingInputs = React.createClass({
     render: function render() {
         var s = this.state;
         var items = Object.keys(repairNames).map(function (k) {
-            return [k, parseInt(k, 10) + ' \u2013 ' + repairNames[k]];
+            return [k, k + ' \u2013 ' + repairNames[k]];
         }).concat([['custom', 'other item (enter its difficulty)']]);
         var metals = [['1', 'iron, silver, brass or not metal'], ['1.1', 'lead (+10% time)'], ['1.075', 'copper (+7.5%)'], ['1.05', 'zinc, gold (+5%)'], ['1.025', 'tin (+2.5%)'],
             ['0.975', 'steel, bronze (\u22122.5%)'], ['0.95', 'glimmersteel, seryll (\u22125%)'], ['0.9', 'adamantine (\u221210%)']];
@@ -2738,6 +2737,8 @@ exports.renderRepair = function renderRepair(hint) {
         { id: 'hint' },
         React.createElement('p', null, React.createElement('strong', null, 'This repair: '), 'about ' + mine.rolls + (mine.rolls === 1 ? ' second and roll, ' : ' seconds and rolls, ') +
             fixed(mine.total) + ' of them in the skillgain range.'),
+        React.createElement('p', { id: 'by-ql' }, React.createElement('strong', null, 'Item QL: '), 'it does not change the skillgain per roll, only the number of rolls for the same damage. This item: ' +
+            hint.byQl.map(function (r) { return 'QL ' + r.ql + ' \u2192 ' + r.rolls; }).join(', ') + ' rolls.'),
         React.createElement('p', null, React.createElement('strong', null, 'What to repair at this skill'), ', for the same damage and QL. The items at the top give the most skillgain from one repair. ' +
             'Skillgain per roll shows how good each second is; items marked * are within 5 points of the best (' + Math.round(hint.best) + '%).'),
         React.createElement('table', { className: 'table table-condensed', id: 'repairs' },
@@ -2747,7 +2748,7 @@ exports.renderRepair = function renderRepair(hint) {
                     repairNames[r.key], r.difficulty, Math.round(r.gain) + '%' + (r.gain >= hint.best - 5 ? ' *' : ''), r.rolls, fixed(r.total)
                 ].map(function (t, i) { return cell('td', t, i); }));
             }))),
-        React.createElement('p', { className: 'text-muted' }, 'The table assumes iron or a non-metal item. Vehicles, ships, the kiln and the smelter take 2 or 3 times as long because of their weight. Each repair of a damaged item lowers its QL a little; rare items lose less.')
+        React.createElement('p', { className: 'text-muted' }, '\u2020 Can be created at a high QL. The other items are created at no more than 1/5 of your crafting skill, for example QL 18 at skill 90. The table assumes iron or a non-metal item. Each repair lowers the QL of the item.')
     );
 };
 
@@ -4544,7 +4545,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=18');
+var worker = new Worker('worker.v60g.js?v=19');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4692,7 +4693,7 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
             },
             repairing: {
                 skill: 50,
-                item: '45x1',
+                item: '45',
                 difficulty: 45,
                 damage: 10,
                 item_ql: 50,

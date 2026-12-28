@@ -249,11 +249,10 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
 
 var KINDLING = 1;
 var REED_PEN = 10;
-// Repairable items as "difficulty x weight factor"; the names are in compiled.v60g.js.
-var REPAIRS = ['1x1', '5x1', '10x1', '15x1', '20x1', '25x1', '30x1', '30x2', '35x1', '40x1', '40x3', '45x1', '50x1', '50x3', '55x1', '60x1', '60x3', '65x1', '65x3', '70x1', '70x2', '70x3', '80x1', '95x1'];
-function repairTarget(p) {
-    var parts = String(p.item).split('x');
-    return p.item === 'custom' ? { difficulty: Math.max(1, p.difficulty || 1), weight: 1 } : { difficulty: +parts[0], weight: +parts[1] };
+// Difficulties of repairable items that are quick to make in bulk; the names are in compiled.v60g.js.
+var REPAIRS = ['1', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '60', '65', '80', '95'];
+function repairDifficulty(p) {
+    return p.item === 'custom' ? Math.max(1, p.difficulty || 1) : +p.item;
 }
 var calculator = {
     fixed: function fixed(_ref2) {
@@ -403,7 +402,7 @@ var calculator = {
     },
     // Repairing an item (Item.repair): one roll every second, no tool, the difficulty is that of creating the item.
     repairing: function repairing(p) {
-        return rollGaussian(Math.max(1, p.skill), repairTarget(p).difficulty);
+        return rollGaussian(Math.max(1, p.skill), repairDifficulty(p));
     },
     woodcutting_ql: function woodcutting_ql(_ref9) {
         var skill = _ref9.skill,
@@ -947,21 +946,23 @@ function getRepairHint(p) {
         return null;
     }
     var damage = Math.min(100, p.damage);
-    var lost = Math.min(100, p.item_ql) * (1 - Math.max(1, 100 - damage) / 100);
-    function row(target, metal) {
-        var time = Math.floor(Math.max(20, (damage + lost) * target.weight / 4 * (100 - successChance(p.skill, target.difficulty))) * metal);
-        var gain = binnedGain([[0, 1]], target.difficulty, p.skill, function () { return p.skill; });
+    function row(difficulty, metal, ql) {
+        var lost = Math.min(100, ql) * (1 - Math.max(1, 100 - damage) / 100);
+        var time = Math.floor(Math.max(20, (damage + lost) / 4 * (100 - successChance(p.skill, difficulty))) * metal);
+        var gain = binnedGain([[0, 1]], difficulty, p.skill, function () { return p.skill; });
         var rolls = Math.max(1, Math.floor(time / 10));
-        return { difficulty: target.difficulty, weight: target.weight, gain: gain, rolls: rolls, total: rolls * gain / 100 };
+        return { ql: ql, difficulty: difficulty, gain: gain, rolls: rolls, total: rolls * gain / 100 };
     }
     var rows = REPAIRS.map(function (key) {
-        var r = row(repairTarget({ item: key }), 1);
+        var r = row(+key, 1, p.item_ql);
         r.key = key;
         return r;
     });
     var best = Math.max.apply(null, rows.map(function (r) { return r.gain; }));
     rows.sort(function (a, b) { return b.total - a.total; });
-    return { repair: true, item: p.item, mine: row(repairTarget(p), p.metal || 1), best: best, rows: rows };
+    var difficulty = repairDifficulty(p), metal = p.metal || 1;
+    var byQl = [10, 20, 50, 90].map(function (ql) { return row(difficulty, metal, ql); });
+    return { repair: true, item: p.item, mine: row(difficulty, metal, p.item_ql), byQl: byQl, best: best, rows: rows };
 }
 
 function hintFor(data) {
