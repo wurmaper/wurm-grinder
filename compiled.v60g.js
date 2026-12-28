@@ -2592,7 +2592,7 @@ var ChoppingInputs = React.createClass({
             obj.skill = s['level_' + obj.which] === undefined ? 50 : s['level_' + obj.which];
             _actions2.default.setParam(obj);
         };
-        var woods = { 2: 'Birch/pine/fruit trees', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/linden', 15: 'Walnut', 18: 'Willow', 20: 'Oak' };
+        var woods = { 2: 'Birch/pine', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/linden', 15: 'Walnut', 18: 'Willow', 20: 'Oak' };
         return React.createElement(
             'form',
             { onSubmit: this.onSubmit },
@@ -3946,7 +3946,7 @@ function aheadText(d) {
 
 var veinNames = { 2: 'Rock/zinc', 3: 'Iron', 10: 'Tin', 20: 'Copper/slate/lead', 30: 'Rock salt', 35: 'Silver', 40: 'Gold/reinforced/marble', 45: 'Sandstone' };
 
-var woodNames = { 2: 'Birch/pine/fruit trees', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/linden', 15: 'Walnut', 18: 'Willow', 20: 'Oak' };
+var woodNames = { 2: 'Birch/pine', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/linden', 15: 'Walnut', 18: 'Willow', 20: 'Oak' };
 
 function renderHint(hint) {
     if (!hint) {
