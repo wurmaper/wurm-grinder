@@ -247,6 +247,7 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
     return Math.max(Math.min(99.999, power + bonus), 1);
 }
 
+var KINDLING = 1;
 var calculator = {
     fixed: function fixed(_ref2) {
         var skill = _ref2.skill,
@@ -380,6 +381,12 @@ var calculator = {
     chopping: function chopping(p) {
         var bonus = p.which === 'hatchet' && p.axes > 0 ? Math.max(0, skillCheck({ skill: p.axes, difficulty: p.difficulty })) / 10 : 0;
         return skillCheck({ skill: p.skill, difficulty: p.difficulty, bonus: bonus, ql: p.tool_ql, runeCheck: p.rune_check });
+    },
+    // Making kindling from a log (SimpleCreationEntry): the item difficulty is 1 and the alcohol level is added to it.
+    // Axes give no bonus from their own skill; the roll of any other tool's skill (sober, difficulty 1) is added.
+    kindling: function kindling(p) {
+        var bonus = p.tool === 'other' && p.tool_skill > 0 ? Math.max(-10, rollGaussian(p.tool_skill, KINDLING)) : 0;
+        return skillCheck({ skill: p.skill, difficulty: KINDLING + p.alcohol, bonus: bonus, ql: p.tool_ql, signedBonus: true, runeCheck: p.rune_check });
     },
     woodcutting_ql: function woodcutting_ql(_ref9) {
         var skill = _ref9.skill,
@@ -854,6 +861,7 @@ function getMiningHint(p) {
 
 // ---- Log chopping hint: tool QL or another wood ----
 var WOODS = [2, 4, 5, 12, 15, 18, 20];
+var WOOD_MARGIN = 5;
 function getChoppingHint(p) {
     if (!(p.skill > 0) || !(p.tool_ql > 0)) {
         return null;
@@ -866,11 +874,31 @@ function getChoppingHint(p) {
     var tool = lever(1, 100, p.tool_ql, now, function (ql) { return chance(ql, p.difficulty); });
     var gains = WOODS.map(function (d) { return chance(p.tool_ql, d); });
     var best = Math.max.apply(null, gains);
-    var woods = best > now + 1 ? { list: WOODS.filter(function (d, i) { return gains[i] >= best - 1; }), gain: best } : null;
+    // Another wood is worth suggesting only when it helps clearly: the best ones are rare.
+    var near = WOODS.filter(function (d, i) { return gains[i] >= best - WOOD_MARGIN; });
+    var woods = best > now + WOOD_MARGIN ? { list: near, from: Math.min.apply(null, near.map(function (d) { return gains[WOODS.indexOf(d)]; })), to: best } : null;
     return { chopping: true, which: p.which, now: now, ok: !tool && !woods, tool: tool, woods: woods };
 }
 
+// ---- Kindling hint: alcohol level or tool QL ----
+function getKindlingHint(p) {
+    if (!(p.skill > 0) || !(p.tool_ql > 0) || !(p.alcohol >= 0)) {
+        return null;
+    }
+    var bins = p.tool === 'other' && p.tool_skill > 0 ? rollBins(p.tool_skill, KINDLING) : [[0, 1]];
+    function chance(ql, alcohol) {
+        return binnedGain(bins, KINDLING + alcohol, p.skill, function (r) { return withRune(effectiveWithItem(p.skill, ql, Math.max(-10, r), true), p.rune_check); });
+    }
+    var now = chance(p.tool_ql, p.alcohol);
+    var alcohol = lever(0, 100, p.alcohol, now, function (a) { return chance(p.tool_ql, a); });
+    var tool = lever(1, 100, p.tool_ql, now, function (ql) { return chance(ql, p.alcohol); });
+    return { kindling: true, now: now, ok: !alcohol && !tool, alcohol: alcohol, tool: tool };
+}
+
 function hintFor(data) {
+    if (data.kind === 'kindling') {
+        return getKindlingHint(data.params);
+    }
     if (data.kind === 'chopping') {
         return getChoppingHint(data.params);
     }
