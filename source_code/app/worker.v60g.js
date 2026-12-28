@@ -247,6 +247,30 @@ function _rareQuality(power, bonus, numbBonus, fiddle) {
     return Math.max(Math.min(99.999, power + bonus), 1);
 }
 
+// Body stamina rolls once with every Mining, Digging, Woodcutting and Milling roll, with the same difficulty
+// (Skill.checkAdvance). Tool, runes and bonuses do not matter. Keys: activity and difficulty; names are in compiled.v60g.js.
+var STAMINA = ['mine1', 'mine2', 'mine3', 'mine10', 'mine20', 'mine30', 'mine35', 'mine40', 'mine45',
+    'dig0', 'dig10', 'dig20', 'dig30', 'dig35', 'dig40', 'flat30', 'pave40',
+    'log2', 'log4', 'log5', 'log12', 'log15', 'log18', 'log20', 'fell2', 'fell6', 'fell10', 'fell14', 'kind1', 'mill5', 'mill10', 'mill15', 'mill25', 'mill50'];
+function staminaKind(key) {
+    return key.replace(/[0-9]+$/, '');
+}
+function staminaDifficulty(key, p, slope) {
+    var kind = staminaKind(key), base = parseFloat(key.slice(kind.length));
+    return kind === 'dig' ? digDifficulty(base, slope) : kind === 'kind' || kind === 'mill' ? base + Math.max(0, p.alcohol || 0) : base;
+}
+// Skillgain per second of work: creation (kindling, milling) counts a third of the action time.
+// Grinding rock salt rolls again for every extra piece of salt (ItemBehaviour.handleRecipe).
+function staminaRate(key, p) {
+    var kind = staminaKind(key);
+    if (kind !== 'kind' && kind !== 'mill') {
+        return 1;
+    }
+    function more(x) {
+        return Math.max(0, Math.min(100, Math.floor(p.milling || 1) - x + 1)) / 100;
+    }
+    return (key === 'mill50' ? 2 + more(20) * (1 + more(50)) : 1) / 3;
+}
 // Difficulty of digging: the tile, 1 and every full 5 of the steepest slope at the corner. Flattening is always 30.
 function digDifficulty(tile, slope) {
     return tile === 'flat' ? 30 : 1 + Math.floor(Math.max(0, slope || 0) / 5) + parseFloat(tile);
@@ -428,6 +452,9 @@ var calculator = {
     reed_pen: function reed_pen(p) {
         var bonus = Math.max(-10, rollGaussian(p.skill, REED_PEN));
         return skillCheck({ skill: p.skill, difficulty: REED_PEN + p.alcohol, bonus: bonus, ql: p.tool_ql, signedBonus: true, runeCheck: p.rune_check });
+    },
+    stamina: function stamina(p) {
+        return rollGaussian(Math.max(1, p.skill), staminaDifficulty(p.activity, p, p.digging_slope));
     },
     // Repairing an item (Item.repair): one roll every second, no tool, the difficulty is that of creating the item.
     repairing: function repairing(p) {
@@ -944,6 +971,50 @@ function getDiggingHint(p) {
     return { digging: true, now: now, ok: !shovel && !slope && !tiles, shovel: shovel, slope: slope, tiles: tiles };
 }
 
+// ---- Body stamina: the best difficulty and every activity compared ----
+function getStaminaHint(p) {
+    if (!(p.skill > 0) || !(p.digging >= 0) || !(p.alcohol >= 0)) {
+        return null;
+    }
+    var gains = [], best = 0, d;
+    function gain(difficulty) {
+        return binnedGain([[0, 1]], Math.max(1, difficulty), p.skill, function () { return p.skill; });
+    }
+    for (d = 1; d <= 120; d++) {
+        gains[d] = gain(d);
+        best = Math.max(best, gains[d]);
+    }
+    var good = gains.map(function (g, i) { return g >= best - 2 ? i : 0; }).filter(Boolean);
+    var steepest = Math.floor(Math.max(10, 1 + 3 * p.digging));
+    var rows = STAMINA.map(function (key) {
+        var row = { key: key, rate: staminaRate(key, p) }, i, top = 0, slopes;
+        if (staminaKind(key) === 'dig') {
+            // The best slopes that the Digging skill allows.
+            var bySlope = [];
+            for (i = 0; 5 * i <= steepest; i++) {
+                bySlope.push(gain(staminaDifficulty(key, p, 5 * i)));
+                top = Math.max(top, bySlope[i]);
+            }
+            slopes = bySlope.map(function (g, n) { return g >= top - 1 ? n : -1; }).filter(function (n) { return n >= 0; });
+            row.slope = [5 * slopes[0], Math.min(steepest, 5 * slopes[slopes.length - 1] + 4)];
+            row.difficulty = [staminaDifficulty(key, p, row.slope[0]), staminaDifficulty(key, p, row.slope[1])];
+            row.gain = top;
+        } else {
+            d = staminaDifficulty(key, p, 0);
+            row.difficulty = [d, d];
+            row.gain = gain(d);
+        }
+        row.speed = row.gain * row.rate;
+        return row;
+    });
+    var fastest = Math.max.apply(null, rows.map(function (r) { return r.speed; }));
+    rows.sort(function (a, b) { return b.speed - a.speed; });
+    d = staminaDifficulty(p.activity, p, p.digging_slope);
+    var now = gain(d);
+    return { stamina: true, activity: p.activity, difficulty: d, now: now, speed: now * staminaRate(p.activity, p) / fastest, best: best, from: good[0], to: good[good.length - 1], fastest: fastest, rows: rows,
+        tooSteep: staminaKind(p.activity) === 'dig' && p.digging_slope > steepest ? steepest : 0 };
+}
+
 // ---- Log chopping hint: tool QL or another wood ----
 var WOODS = [2, 4, 5, 12, 15, 18, 20];
 var WOOD_MARGIN = 5;
@@ -1086,6 +1157,9 @@ function hintFor(data) {
     }
     if (data.kind === 'mining') {
         return getMiningHint(data.params);
+    }
+    if (data.kind === 'stamina') {
+        return getStaminaHint(data.params);
     }
     if (data.kind === 'digging') {
         return getDiggingHint(data.params);
