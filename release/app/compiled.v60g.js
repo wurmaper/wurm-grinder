@@ -1509,7 +1509,11 @@ function drawTheGraph(el, data) {
         _actions2.default.setBrush(brush.extent());
     });
 
-    x.domain([-100, 105]);
+    var loss = data.length > 0 && data[0].loss;
+    var top = Math.max.apply(null, data.map(function (d) {
+        return d.power;
+    }));
+    x.domain(loss ? [0, (top || 1) * 1.05] : [-100, 105]);
     y.domain([highest * 1.3, 0]);
 
     svg.append('g').attr('class', 'x axis').attr('transform', 'translate(0, ' + height + ')').call(xAxis);
@@ -2718,11 +2722,86 @@ var RepairingInputs = React.createClass({
                 React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Item QL', name: 'item_ql', value: s.item_ql })),
                 React.createElement(Col, { md: 3 }, bonusSelect('Material', 'metal', s.metal, metals, true))
             ),
-            React.createElement('p', { className: 'text-muted' }, 'Repairing gives one skill roll every second. The harder the item is for your skill, the longer the same damage takes to repair, so it gives more rolls.'),
+            React.createElement('p', { className: 'text-muted' }, 'Repairing gives one skill roll every second, except the first. The harder the item is for your skill, the longer the same damage takes to repair, so it gives more rolls.'),
             React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
         );
     }
 });
+
+// Items worth keeping; "difficulty x weight factor" for the heavy ones.
+var lossNames = {
+    '1': 'mallet, butchering knife, needle', '5': 'bucket, horseshoe, short bow', '7': 'file, leather knife, awl, scissors, stone chisel', '10': 'carving knife, hammer, rake, short sword, chest',
+    '11': 'hatchet, small axe, small maul', '15': 'large axe, medium maul, bridle, grooming brush, quiver', '20': 'pickaxe, shovel, saw, long bow, satchel', '25': 'sickle, great helm, metal brush',
+    '30': 'longsword, large maul, saddle, plate gauntlet, chain boot, sailing boat', '30x2': 'large cart, creature / ship transporter', '35': 'huge axe, plate sabaton, chain coif, toolbelt',
+    '40': 'two handed sword, plate vambrace, chain gauntlet, backpack, ring', '40x3': 'corbita', '45': 'plate leggings, chain sleeve, meditation rug, studded leather jacket',
+    '50': 'breast plate, chain pants, drake glove / pants / sleeve, scale pants', '50x3': 'cog, kiln', '55': 'drake boot, triangular sail', '60': 'large saddle, drake cap, chain barding', '60x3': 'knarr',
+    '65': 'chain jacket, scale jacket, square sail, fine meditation rug', '65x3': 'smelter', '70': 'drake jacket', '70x2': 'wagon', '70x3': 'caravel', '80': 'beautiful meditation rug', '95': 'exquisite meditation rug, cavalier helmet'
+};
+
+var RepairLossInputs = React.createClass({
+    displayName: 'RepairLossInputs',
+
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
+
+    onSubmit: function onSubmit(evt) {
+        _actions2.default.recalc();
+        evt.preventDefault();
+    },
+    render: function render() {
+        var s = this.state;
+        var items = Object.keys(lossNames).sort(function (a, b) { return parseInt(a, 10) - parseInt(b, 10); }).map(function (k) {
+            return [k, parseInt(k, 10) + ' \u2013 ' + lossNames[k]];
+        }).concat([['custom', 'other item (enter its difficulty)']]);
+        var metals = [['1', 'iron, silver, brass or not metal'], ['1.1', 'lead (+10% time)'], ['1.075', 'copper (+7.5%)'], ['1.05', 'zinc, gold (+5%)'], ['1.025', 'tin (+2.5%)'],
+            ['0.975', 'steel, bronze (\u22122.5%)'], ['0.95', 'glimmersteel, seryll (\u22125%)'], ['0.9', 'adamantine (\u221210%)']];
+        return React.createElement(
+            'form',
+            { onSubmit: this.onSubmit },
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { label: 'Repairing', skill: s.skill })),
+                React.createElement(Col, { md: 5 }, bonusSelect('Item (difficulty)', 'item', s.item, items)),
+                s.item === 'custom' ? React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Difficulty', name: 'difficulty', value: s.difficulty })) : null
+            ),
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Damage', name: 'damage', value: s.damage })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Item QL', name: 'item_ql', value: s.item_ql })),
+                React.createElement(Col, { md: 3 }, bonusSelect('Material', 'metal', s.metal, metals, true)),
+                React.createElement(Col, { md: 2 }, bonusSelect('Rarity', 'rarity', s.rarity, [['0', 'none'], ['1', 'rare'], ['2', 'supreme'], ['3', 'fantastic']], true)),
+                React.createElement(Col, { md: 3 }, bonusSelect('Rune: \u201creduce the quality change when repairing\u201d', 'rune_repair', s.rune_repair, [['0', 'none / other rune'], ['5', '5%'], ['10', '10%']], true))
+            ),
+            React.createElement('p', { className: 'text-muted' }, 'Every second of the repair makes one Repairing roll. A better result means less QL lost. Material and weight only change how long the repair takes, so they hardly matter here.'),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
+        );
+    }
+});
+
+exports.renderLoss = function renderLoss(hint) {
+    var fixed = function fixed(x) {
+        return x < 0.1 ? x.toFixed(3) : x < 10 ? x.toFixed(2) : x.toFixed(1);
+    };
+    var labels = { skill: 'Repairing skill', damage: 'Damage', ql: 'Item QL', rarity: 'Rarity', rune: 'Rune' };
+    var rarity = ['none', 'rare', 'supreme', 'fantastic'];
+    return React.createElement(
+        'div',
+        { id: 'hint' },
+        React.createElement('p', null, React.createElement('strong', null, 'This repair: '), 'loses ' + fixed(hint.loss) + ' QL on average, from ' + hint.ql.toFixed(2) + ' to ' + (hint.ql - hint.loss).toFixed(2) +
+            '. It takes about ' + hint.seconds + (hint.seconds === 1 ? ' second.' : ' seconds.')),
+        React.createElement('p', null, React.createElement('strong', null, 'Ten such repairs in a row: '), 'QL ' + hint.after10.toFixed(2) + '.'),
+        React.createElement('p', null, React.createElement('strong', null, 'What changes the loss'), ' (QL lost on average when only this one thing is different):'),
+        React.createElement('table', { className: 'table table-condensed', id: 'losses' },
+            React.createElement('tbody', null, Object.keys(labels).map(function (k) {
+                return React.createElement('tr', { key: k }, React.createElement('th', null, labels[k]), React.createElement('td', null, hint.rows[k].map(function (r, i) {
+                    var name = k === 'rarity' ? rarity[r.value] : k === 'rune' ? (r.value === 1 ? 'none' : Math.round(100 - 100 * r.value) + '%') : r.value;
+                    return React.createElement('span', { key: i, style: { display: 'inline-block', marginRight: 14, fontWeight: r.now ? 'bold' : 'normal' } }, name + ' \u2192 ' + fixed(r.loss));
+                })));
+            }))),
+        React.createElement('p', { className: 'text-muted' }, 'Let the repair finish: stopping and starting again costs more QL, because the loss per second is highest at the start.')
+    );
+};
 
 exports.renderRepair = function renderRepair(hint) {
     var cell = function cell(tag, text, key) {
@@ -2735,7 +2814,7 @@ exports.renderRepair = function renderRepair(hint) {
     return React.createElement(
         'div',
         { id: 'hint' },
-        React.createElement('p', null, React.createElement('strong', null, 'This repair: '), 'about ' + mine.rolls + (mine.rolls === 1 ? ' second and roll, ' : ' seconds and rolls, ') +
+        React.createElement('p', null, React.createElement('strong', null, 'This repair: '), 'about ' + mine.seconds + (mine.seconds === 1 ? ' second, ' : ' seconds, ') + mine.rolls + (mine.rolls === 1 ? ' roll, ' : ' rolls, ') +
             fixed(mine.total) + ' of them in the skillgain range.'),
         React.createElement('p', { id: 'by-ql' }, React.createElement('strong', null, 'Item QL: '), 'it does not change the skillgain per roll, only the number of rolls for the same damage. This item: ' +
             hint.byQl.map(function (r) { return 'QL ' + r.ql + ' \u2192 ' + r.rolls; }).join(', ') + ' rolls.'),
@@ -4005,6 +4084,7 @@ var Inputs = React.createClass({
             kindling: React.createElement(KindlingInputs, null),
             reed_pen: React.createElement(ReedPenInputs, null),
             repairing: React.createElement(RepairingInputs, null),
+            repair_loss: React.createElement(RepairLossInputs, null),
             woodcutting_ql: React.createElement(WoodcuttingQLInputs, null),
             imping: React.createElement(ImpingInputs, null),
             smithing_ql: React.createElement(SmithingQLInputs, null),
@@ -4087,6 +4167,9 @@ var woodNames = { 2: 'Birch/pine', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/lin
 function renderHint(hint) {
     if (!hint) {
         return null;
+    }
+    if (hint.qlLoss) {
+        return (0, _inputs.renderLoss)(hint);
     }
     if (hint.repair) {
         return (0, _inputs.renderRepair)(hint);
@@ -4255,6 +4338,11 @@ var App = React.createClass({
                             'option',
                             { value: 'repairing' },
                             'Repairing (skillgain)'
+                        ),
+                        React.createElement(
+                            'option',
+                            { value: 'repair_loss' },
+                            'Repairing (QL loss)'
                         ),
                         React.createElement(
                             'option',
@@ -4429,13 +4517,13 @@ var Stats = React.createClass({
             React.createElement(
                 'dl',
                 { className: 'dl-horizontal' },
-                this.state.stats && this.state.stats.max && this.state.stats.min ? React.createElement(
+                this.state.stats && (this.state.stats.loss || this.state.stats.max && this.state.stats.min) ? React.createElement(
                     'div',
                     null,
                     React.createElement(
                         'dt',
                         null,
-                        'Range'
+                        this.state.stats.loss ? 'QL lost' : 'Range'
                     ),
                     React.createElement(
                         'dd',
@@ -4445,7 +4533,7 @@ var Stats = React.createClass({
                         this.state.stats.max
                     )
                 ) : null,
-                this.state.stats && this.state.stats.skillgain ? React.createElement(
+                this.state.stats && this.state.stats.skillgain && !this.state.stats.loss ? React.createElement(
                     'div',
                     null,
                     React.createElement(
@@ -4455,7 +4543,7 @@ var Stats = React.createClass({
                     ),
                     formatFreqCount(this.state.stats.skillgain)
                 ) : null,
-                this.state.stats && this.state.stats.success ? React.createElement(
+                this.state.stats && this.state.stats.success && !this.state.stats.loss ? React.createElement(
                     'div',
                     null,
                     React.createElement(
@@ -4465,7 +4553,7 @@ var Stats = React.createClass({
                     ),
                     formatFreqCount(this.state.stats.success)
                 ) : null,
-                this.state.stats && this.state.stats.top ? React.createElement(
+                this.state.stats && this.state.stats.top && !this.state.stats.loss ? React.createElement(
                     'div',
                     null,
                     React.createElement(
@@ -4486,7 +4574,7 @@ var Stats = React.createClass({
                     React.createElement(
                         'dd',
                         null,
-                        Math.round(100 * this.state.stats.mean) / 100
+                        this.state.stats.loss ? +this.state.stats.mean.toPrecision(3) : Math.round(100 * this.state.stats.mean) / 100
                     )
                 ) : null,
                 this.state.brush ? React.createElement(
@@ -4496,9 +4584,9 @@ var Stats = React.createClass({
                         'dt',
                         null,
                         'Selected ',
-                        Math.round(this.state.brush[0]),
+                        this.state.stats.loss ? +this.state.brush[0].toPrecision(3) : Math.round(this.state.brush[0]),
                         ' - ',
-                        Math.round(this.state.brush[1])
+                        this.state.stats.loss ? +this.state.brush[1].toPrecision(3) : Math.round(this.state.brush[1])
                     ),
                     formatFreqCount(this.state.stats.selected)
                 ) : null,
@@ -4513,7 +4601,7 @@ var Stats = React.createClass({
                     React.createElement(
                         'dd',
                         null,
-                        Math.round(100 * this.state.stats.meanSelected) / 100
+                        this.state.stats.loss ? +Number(this.state.stats.meanSelected).toPrecision(3) : Math.round(100 * this.state.stats.meanSelected) / 100
                     )
                 ) : null
             )
@@ -4545,7 +4633,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=19');
+var worker = new Worker('worker.v60g.js?v=20');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4690,6 +4778,16 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
                 tool: 'axe',
                 tool_ql: 1,
                 tool_skill: 50
+            },
+            repair_loss: {
+                skill: 50,
+                item: '20',
+                difficulty: 20,
+                damage: 10,
+                item_ql: 70,
+                metal: 1,
+                rarity: 0,
+                rune_repair: 0
             },
             repairing: {
                 skill: 50,
@@ -4938,6 +5036,10 @@ var statsStore = exports.statsStore = _reflux2.default.createStore({
         this.listenTo(_actions2.default.setBrush, this._updateBrush);
     },
     _updateData: function _updateData(data) {
+        // A selection on the QL loss scale means nothing on the roll scale, and the other way round.
+        if (this.data.length && data.length && !!this.data[0].loss !== !!data[0].loss && this.brush) {
+            _actions2.default.setBrush(null);
+        }
         this.data = data;
         this._update();
     },
@@ -4946,11 +5048,14 @@ var statsStore = exports.statsStore = _reflux2.default.createStore({
         this._update();
     },
     _update: function _update() {
+        var loss = this.data.length > 0 && !!this.data[0].loss;
+        var round = loss ? function (x) { return x; } : Math.round;
         this.trigger({
             skillgain: sumGains(this.data),
             success: sumValues(this.data, [0, 101]),
-            selected: this.brush ? sumValues(this.data, [Math.round(this.brush[0]), Math.round(this.brush[1])]) : [],
-            meanSelected: this.brush ? computeMean(this.data, [Math.round(this.brush[0]), Math.round(this.brush[1])]) : [],
+            loss: loss,
+            selected: this.brush ? sumValues(this.data, [round(this.brush[0]), round(this.brush[1])]) : [],
+            meanSelected: this.brush ? computeMean(this.data, [round(this.brush[0]), round(this.brush[1])]) : [],
             top: sumValues(this.data, [90, 101]),
             mean: computeMean(this.data),
             min: Math.min.apply(null, this.data.map(function (obj) {

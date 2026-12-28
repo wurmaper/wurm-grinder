@@ -252,7 +252,35 @@ var REED_PEN = 10;
 // Difficulties of repairable items that are quick to make in bulk; the names are in compiled.v60g.js.
 var REPAIRS = ['1', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '60', '65', '80', '95'];
 function repairDifficulty(p) {
-    return p.item === 'custom' ? Math.max(1, p.difficulty || 1) : +p.item;
+    return p.item === 'custom' ? Math.max(1, p.difficulty || 1) : parseFloat(p.item);
+}
+// Items are "difficulty" or "difficulty x weight factor" (over 200 kg: 2, over 300 kg: 3).
+function repairWeight(p) {
+    return p.item === 'custom' ? 1 : +(String(p.item).split('x')[1] || 1);
+}
+// Item.getRepairTime in whole seconds. The first second gives no roll and the last bit of damage goes away
+// without one (ItemBehaviour, action 162), so a repair of n seconds has n - 1 rolls.
+function repairSeconds(skill, difficulty, damage, ql, metal, weight) {
+    var lost = ql * (1 - Math.max(1, 100 - damage) / 100);
+    var time = Math.floor(Math.max(20, (damage + lost) * weight / 4 * (100 - successChance(skill, difficulty))));
+    return Math.max(1, Math.floor(Math.min(32767, Math.floor(time * metal + 1e-6)) / 10));
+}
+// The QL lost by one repair (Item.repair). power(): the result of one Repairing roll.
+function repairLoss(o, power) {
+    var ql = o.ql, damage = o.damage;
+    for (var i = 1; i < o.seconds; i++) {
+        var missing = ql - ql * Math.max(1, 100 - damage) / 100;
+        ql = Math.max(1, ql - missing * (100 - power()) / 125 / o.seconds / (o.rarity + 1) * o.rune);
+        damage -= o.damage / o.seconds;
+    }
+    return o.ql - ql;
+}
+function lossSetup(p, change) {
+    var o = { skill: Math.max(1, p.skill || 1), damage: Math.min(99.99, Math.max(0, p.damage || 0)), ql: Math.min(100, Math.max(1, p.item_ql || 1)),
+        difficulty: repairDifficulty(p), weight: repairWeight(p), metal: p.metal || 1, rarity: p.rarity || 0, rune: 1 - (p.rune_repair || 0) / 100 };
+    Object.keys(change || {}).forEach(function (k) { o[k] = change[k]; });
+    o.seconds = repairSeconds(o.skill, o.difficulty, o.damage, o.ql, o.metal, o.weight);
+    return o;
 }
 var calculator = {
     fixed: function fixed(_ref2) {
@@ -403,6 +431,10 @@ var calculator = {
     // Repairing an item (Item.repair): one roll every second, no tool, the difficulty is that of creating the item.
     repairing: function repairing(p) {
         return rollGaussian(Math.max(1, p.skill), repairDifficulty(p));
+    },
+    // The setup is prepared once per simulation in getData.
+    repair_loss: function repair_loss(p) {
+        return repairLoss(p.loss, function () { return rollGaussian(p.loss.skill, p.loss.difficulty); });
     },
     woodcutting_ql: function woodcutting_ql(_ref9) {
         var skill = _ref9.skill,
@@ -615,7 +647,7 @@ function isGain(power, skill) {
     return skill < 20 ? power >= 0 : power > 0 && power < 40;
 }
 // Modes whose result is a QL or a number of steps, not the roll itself.
-var RESULT_KINDS = { mining_ql: true, woodcutting_ql: true, smithing_ql: true, creation: true };
+var RESULT_KINDS = { mining_ql: true, woodcutting_ql: true, smithing_ql: true, creation: true, repair_loss: true };
 
 function getData(_ref15) {
     var kind = _ref15.kind,
@@ -633,6 +665,14 @@ function getData(_ref15) {
     var shift = kind === 'fixed' && params.benediction ? 5 : 0;
     var low = params.skill < 20 && !RESULT_KINDS[kind];
     var handler = calculator[kind];
+    var loss = kind === 'repair_loss', step_ql = 1;
+    if (loss) {
+        params.loss = lossSetup(params);
+        count = Math.min(count, Math.max(2000, Math.floor(4e6 / params.loss.seconds)));
+        // Losses are often below 1 QL: the bars are 1, 2 or 5 x 10^n wide, about 1/150 of the average.
+        var raw = Math.max(1e-4, averageLoss(params.loss)) / 150, unit = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+        step_ql = unit * (raw / unit < 2 ? 1 : raw / unit < 5 ? 2 : 5);
+    }
     var step = Math.max(1000, count / 100);
     console.info('params', params);
     setProgress(0);
@@ -642,7 +682,7 @@ function getData(_ref15) {
             setProgress(i / count);
         }
         var gained = isGain(_power - shift, low ? params.skill : 100);
-        _power = roundFunc(_power);
+        _power = loss ? +(Math.round(_power / step_ql) * step_ql).toFixed(6) : roundFunc(_power);
         if (rolls[_power] === undefined) {
             rolls[_power] = 0;
             gains[_power] = 0;
@@ -662,7 +702,7 @@ function getData(_ref15) {
         for (var _iterator = Object.keys(rolls)[Symbol.iterator](), _step; !(_iteratorNormalCompletion = (_step = _iterator.next()).done); _iteratorNormalCompletion = true) {
             var _power2 = _step.value;
 
-            data.push({ power: +_power2, frequency: rolls[_power2] / count, count: rolls[_power2], gain: gains[_power2], shift: shift, low: low });
+            data.push({ power: +_power2, frequency: rolls[_power2] / count, count: rolls[_power2], gain: gains[_power2], shift: shift, low: low, loss: loss });
         }
     } catch (err) {
         _didIteratorError = true;
@@ -947,11 +987,10 @@ function getRepairHint(p) {
     }
     var damage = Math.min(100, p.damage);
     function row(difficulty, metal, ql) {
-        var lost = Math.min(100, ql) * (1 - Math.max(1, 100 - damage) / 100);
-        var time = Math.floor(Math.max(20, (damage + lost) / 4 * (100 - successChance(p.skill, difficulty))) * metal);
+        var seconds = repairSeconds(p.skill, difficulty, damage, Math.min(100, ql), metal, 1);
         var gain = binnedGain([[0, 1]], difficulty, p.skill, function () { return p.skill; });
-        var rolls = Math.max(1, Math.floor(time / 10));
-        return { ql: ql, difficulty: difficulty, gain: gain, rolls: rolls, total: rolls * gain / 100 };
+        var rolls = seconds - 1;
+        return { ql: ql, difficulty: difficulty, gain: gain, seconds: seconds, rolls: rolls, total: rolls * gain / 100 };
     }
     var rows = REPAIRS.map(function (key) {
         var r = row(+key, 1, p.item_ql);
@@ -965,7 +1004,42 @@ function getRepairHint(p) {
     return { repair: true, item: p.item, mine: row(difficulty, metal, p.item_ql), byQl: byQl, best: best, rows: rows };
 }
 
+// ---- QL loss: the average for this repair and what changes it ----
+function averageLoss(o) {
+    var sum = 0, all = 0;
+    eachOutcome(o.skill, o.difficulty, function (r, q) {
+        sum += r * q;
+        all += q;
+    });
+    return repairLoss(o, function () { return sum / all; });
+}
+function getLossHint(p) {
+    if (!(p.skill > 0) || !(p.damage > 0) || !(p.item_ql > 0)) {
+        return null;
+    }
+    var o = lossSetup(p);
+    function vary(name, values) {
+        return values.map(function (v) {
+            var change = {};
+            change[name] = v;
+            return { value: v, loss: averageLoss(lossSetup(p, change)), now: Math.abs(o[name] - v) < 1e-6 };
+        });
+    }
+    // The same repair ten times in a row.
+    var ql = o.ql;
+    for (var i = 0; i < 10; i++) {
+        ql -= averageLoss(lossSetup(p, { ql: ql }));
+    }
+    return { loss: averageLoss(o), qlLoss: true, ql: o.ql, damage: o.damage, seconds: o.seconds, after10: ql, rows: {
+        skill: vary('skill', [1, 20, 50, 70, 90, 100]), damage: vary('damage', [1, 5, 10, 25, 50, 90]), ql: vary('ql', [10, 30, 50, 70, 90, 100]),
+        rarity: vary('rarity', [0, 1, 2, 3]), rune: vary('rune', [1, 0.95, 0.9])
+    } };
+}
+
 function hintFor(data) {
+    if (data.kind === 'repair_loss') {
+        return getLossHint(data.params);
+    }
     if (data.kind === 'repairing') {
         return getRepairHint(data.params);
     }

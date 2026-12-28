@@ -1,6 +1,6 @@
 [project]
 name = "wurm-grinder"
-version = "1.1.1"
+version = "1.2.0"
 description = "Skillgain and success chance calculator for the sandbox game Wurm Online."
 requires-python = ">=3.7"
 dependencies = []
