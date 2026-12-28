@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>grinder (build v60g)</title>
+    <script src="react-with-addons-0.14.2.min.js"></script>
+    <script src="react-dom-0.14.2.min.js"></script>
+    <script src="react-bootstrap.min.js"></script>
+    <script src="d3.min.js" charset="utf-8"></script>
+    <link rel="stylesheet" href="bootstrap.min.css" integrity="sha512-dTfge/zgoMYpP7QbHy4gWMEGsbsdZeCXz7irItjcC3sPUFtf0kuFbDz/ixG7ArTxmDjLXDmezHubeNikyKGVyQ==" crossorigin="anonymous">
+    <style>
+
+        .bar {
+          fill: steelblue;
+        }
+
+        .axis {
+          font: 10px sans-serif;
+        }
+
+        .axis path,
+        .axis line {
+          fill: none;
+          stroke: #000;
+          shape-rendering: crispEdges;
+        }
+
+        .x.axis path {
+          display: none;
+        }
+        .brush .extent {
+          stroke: #fff;
+          fill-opacity: .125;
+          shape-rendering: crispEdges;
+        }
+    </style>
+</head>
+<body>
+    <div id="main"></div>
+    <script src="bonus.js?v=4"></script>
+    <script src="compiled.v60g.js?v=30"></script>
+    <script src="launcher.js?v=1"></script>
+</body>
+</html>
