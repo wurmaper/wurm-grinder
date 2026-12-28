@@ -18,7 +18,7 @@ import time
 import urllib.request
 import webbrowser
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 APP_ID = "wurm-grinder"
 PORTS = range(8765, 8775)       # the updater looks for a running copy here too
 IDLE_TIMEOUT = 600              # seconds without a heartbeat before the .exe quits

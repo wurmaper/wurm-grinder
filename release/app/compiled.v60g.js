@@ -1820,107 +1820,34 @@ var MiningInputs = React.createClass({
         evt.preventDefault();
     },
     render: function render() {
+        var s = this.state;
+        // The Pickaxe skill is a helper of Mining in one view and the main skill in the other: keep one value for it.
+        var pickSkill = function pickSkill(evt) {
+            var which = evt.target.value;
+            if (which !== s.which) {
+                _actions2.default.setParam(which === 'pickaxe' ? { which: which, level_mining: s.skill, skill: s.pick_skill } : { which: which, pick_skill: s.skill, skill: s.level_mining });
+            }
+        };
+        var pickaxe = s.which === 'pickaxe';
         return React.createElement(
             'form',
             { onSubmit: this.onSubmit },
             React.createElement(
                 Row,
                 null,
-                React.createElement(
-                    Col,
-                    { md: 2 },
-                    React.createElement(_inputWidgets.SkillInput, { label: 'Mining skill', skill: this.state.skill })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(_inputWidgets.FloatInput, {
-                        label: 'Pickaxe skill',
-                        name: 'pick_skill',
-                        value: this.state.pick_skill
-                    })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(_inputWidgets.FloatInput, {
-                        label: 'Pickaxe ql',
-                        name: 'pick_ql',
-                        value: this.state.pick_ql
-                    })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(
-                        Input,
-                        {
-                            type: 'select',
-                            label: 'vein difficulty',
-                            ref: 'bonus',
-                            value: this.state.difficulty,
-                            onChange: (0, _inputWidgets.act_float)('difficulty')
-                        },
-                        React.createElement(
-                            'option',
-                            { value: '2' },
-                            '2 (Rock/zinc)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '3' },
-                            '3 (Iron)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '10' },
-                            '10 (Tin)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '20' },
-                            '20 (Copper/slate/lead)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '30' },
-                            '30 (Rock salt)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '35' },
-                            '35 (Silver)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '40' },
-                            '40 (Gold/reinforced/marble)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '45' },
-                            '45 (Sandstone)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '55' },
-                            '55 (Glimmersteel)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '60' },
-                            '60 (Adamantine)'
-                        )
-                    )
-                )
+                React.createElement(Col, { md: 5 }, React.createElement(Input, { type: 'select', label: 'Show results and hints for', value: s.which, onChange: pickSkill },
+                    React.createElement('option', { value: 'mining' }, 'Mining'),
+                    React.createElement('option', { value: 'pickaxe' }, 'Pickaxe')))
             ),
-            React.createElement(Input, {
-                type: 'submit',
-                value: 'Calculate',
-                label: ' ',
-                labelClassName: 'col-xs-2',
-                wrapperClassName: 'col-xs-2'
-            })
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { key: s.which, label: pickaxe ? 'Pickaxe skill' : 'Mining skill', skill: s.skill })),
+                pickaxe ? null : React.createElement(Col, { mdOffset: 1, md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Pickaxe skill', name: 'pick_skill', value: s.pick_skill })),
+                React.createElement(Col, { mdOffset: 1, md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Pickaxe ql', name: 'pick_ql', value: s.pick_ql })),
+                React.createElement(Col, { mdOffset: 1, md: 3 }, bonusSelect('vein difficulty', 'difficulty', s.difficulty, [[1, '1 (Surface rock/tunneling)'], [2, '2 (Cave rock/zinc)'], [3, '3 (Iron)'], [10, '10 (Tin)'], [20, '20 (Copper/slate/lead)'], [30, '30 (Rock salt)'], [35, '35 (Silver)'], [40, '40 (Gold/reinforced/marble)'], [45, '45 (Sandstone)'], [55, '55 (Glimmersteel)'], [60, '60 (Adamantine)']], true))
+            ),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
         );
     }
 });
@@ -2274,94 +2201,40 @@ var FarmingInputs = React.createClass({
 var DiggingInputs = React.createClass({
     displayName: 'DiggingInputs',
 
-    mixins: [_reflux2.default.connect(_stores.paramsStore)],
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
 
     onSubmit: function onSubmit(evt) {
         _actions2.default.recalc();
         evt.preventDefault();
     },
     render: function render() {
+        var s = this.state;
+        // Each skill remembers its own value.
+        var pickSkill = function pickSkill(evt) {
+            var obj = { which: evt.target.value };
+            obj['level_' + s.which] = s.skill;
+            obj.skill = s['level_' + obj.which] === undefined ? 50 : s['level_' + obj.which];
+            _actions2.default.setParam(obj);
+        };
         return React.createElement(
             'form',
             { onSubmit: this.onSubmit },
             React.createElement(
                 Row,
                 null,
-                React.createElement(
-                    Col,
-                    { md: 2 },
-                    React.createElement(_inputWidgets.SkillInput, { label: 'Digging skill', skill: this.state.skill })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(_inputWidgets.FloatInput, {
-                        label: 'Shovel ql',
-                        name: 'shovel_ql',
-                        value: this.state.shovel_ql
-                    })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(_inputWidgets.FloatInput, {
-                        label: 'Slope',
-                        name: 'digging_slope',
-                        value: this.state.digging_slope
-                    })
-                ),
-                React.createElement(
-                    Col,
-                    { mdOffset: 1, md: 2 },
-                    React.createElement(
-                        Input,
-                        {
-                            type: 'select',
-                            label: 'Tile difficulty',
-                            ref: 'bonus',
-                            value: this.state.difficulty,
-                            onChange: (0, _inputWidgets.act_float)('difficulty')
-                        },
-                        React.createElement(
-                            'option',
-                            { value: '0' },
-                            '0 (Dirt)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '10' },
-                            '10 (Sand/moss)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '20' },
-                            '20 (Clay/tundra)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '30' },
-                            '30 (Marsh)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '35' },
-                            '35 (Tar)'
-                        ),
-                        React.createElement(
-                            'option',
-                            { value: '40' },
-                            '40 (Steppe)'
-                        )
-                    )
-                )
+                React.createElement(Col, { md: 5 }, React.createElement(Input, { type: 'select', label: 'Show results and hints for', value: s.which, onChange: pickSkill },
+                    React.createElement('option', { value: 'digging' }, 'Digging'),
+                    React.createElement('option', { value: 'shovel' }, 'Shovel')))
             ),
-            React.createElement(Input, {
-                type: 'submit',
-                value: 'Calculate',
-                label: ' ',
-                labelClassName: 'col-xs-2',
-                wrapperClassName: 'col-xs-2'
-            })
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { key: s.which, label: s.which === 'shovel' ? 'Shovel skill' : 'Digging skill', skill: s.skill })),
+                React.createElement(Col, { mdOffset: 1, md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Shovel ql', name: 'shovel_ql', value: s.shovel_ql })),
+                React.createElement(Col, { mdOffset: 1, md: 3 }, bonusSelect('Tile difficulty', 'difficulty', s.difficulty, [['0', '0 (Dirt)'], ['10', '10 (Sand/moss)'], ['20', '20 (Clay/tundra)'], ['30', '30 (Marsh)'], ['35', '35 (Tar)'], ['40', '40 (Steppe)'], ['flat', 'Flattening/leveling (always 30)']])),
+                s.difficulty === 'flat' ? null : React.createElement(Col, { mdOffset: 1, md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Steepest slope', name: 'digging_slope', value: s.digging_slope }))
+            ),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
         );
     }
 });
@@ -4160,8 +4033,9 @@ function aheadText(d) {
     return 'Channeling is then ' + span1(a, b) + ' above ' + what + '.';
 }
 
-var veinNames = { 2: 'Rock/zinc', 3: 'Iron', 10: 'Tin', 20: 'Copper/slate/lead', 30: 'Rock salt', 35: 'Silver', 40: 'Gold/reinforced/marble', 45: 'Sandstone' };
+var veinNames = { 1: 'Surface rock/tunneling', 2: 'Cave rock/zinc', 3: 'Iron', 10: 'Tin', 20: 'Copper/slate/lead', 30: 'Rock salt', 35: 'Silver', 40: 'Gold/reinforced/marble', 45: 'Sandstone' };
 
+var tileNames = { 0: 'Dirt', 10: 'Sand/moss', 20: 'Clay/tundra', 30: 'Marsh', 35: 'Tar', 40: 'Steppe' };
 var woodNames = { 2: 'Birch/pine', 4: 'Maple', 5: 'Cedar/fir', 12: 'Chestnut/linden', 15: 'Walnut', 18: 'Willow', 20: 'Oak' };
 
 function renderHint(hint) {
@@ -4186,7 +4060,7 @@ function renderHintBox(hint) {
     if (hint.ok) {
         return React.createElement('div', { className: 'alert alert-success', id: 'hint' }, 'Skillgain is optimal.');
     }
-    if (hint.filet || hint.mining || hint.chopping || hint.kindling || hint.reedPen) {
+    if (hint.filet || hint.mining || hint.digging || hint.chopping || hint.kindling || hint.reedPen) {
         var line = function line(l, name, verbUp, verbDown) {
             return l ? React.createElement('li', { key: name }, (l.up ? verbUp : verbDown) + ' ' + name + ' to ' + span1(l.from, l.to) + ' \u2192 skillgain approx. ' + Math.round(l.gain) + '%') : null;
         };
@@ -4201,6 +4075,11 @@ function renderHintBox(hint) {
                 hint.veins ? React.createElement('li', { key: 'veins' }, 'with this pickaxe choose vein: ' + hint.veins.list.map(function (d) {
                     return veinNames[d] + ' (' + d + ')';
                 }).join(' or ') + ' \u2192 skillgain approx. ' + Math.round(hint.veins.gain) + '%') : null,
+                line(hint.shovel, 'shovel QL', 'increase', 'decrease'),
+                line(hint.slope, 'slope', 'increase', 'decrease'),
+                hint.tiles ? React.createElement('li', { key: 'tiles' }, 'with this shovel choose: ' + hint.tiles.list.map(function (d) {
+                    return d === 'flat' ? 'Flattening/leveling' : tileNames[d] + ' (' + d + ')';
+                }).join(' or ') + ' \u2192 skillgain approx. ' + Math.round(hint.tiles.gain) + '%') : null,
                 line(hint.alcohol, 'alcohol level', 'increase', 'decrease'),
                 line(hint.tool, hint.kindling ? 'tool QL' : { saw: 'saw QL', hatchet: 'hatchet QL' }[hint.which] || 'hatchet / saw QL', 'increase', 'decrease'),
                 hint.woods ? React.createElement('li', { key: 'woods' }, 'with this tool choose wood: ' + hint.woods.list.map(function (d) {
@@ -4287,7 +4166,7 @@ var App = React.createClass({
                         React.createElement(
                             'option',
                             { value: 'mining' },
-                            'Mining (power for skillgain)'
+                            'Mining / Pickaxe (skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4302,7 +4181,7 @@ var App = React.createClass({
                         React.createElement(
                             'option',
                             { value: 'digging' },
-                            'Digging'
+                            'Digging / Shovel (skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4633,7 +4512,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=20');
+var worker = new Worker('worker.v60g.js?v=21');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4713,6 +4592,8 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
             },
             mining: {
                 rune_check: 0,
+                which: 'mining',
+                level_mining: 90,
                 skill: 90,
                 difficulty: 40,
                 pick_skill: 90,
@@ -4739,10 +4620,11 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
             },
             digging: {
                 rune_check: 0,
+                which: 'digging',
                 skill: 90,
                 shovel_ql: 90,
                 digging_slope: 0,
-                difficulty: 0
+                difficulty: '0'
             },
             meditation: {
                 skill: 90,
