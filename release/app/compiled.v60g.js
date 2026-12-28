@@ -2619,6 +2619,35 @@ var ChoppingInputs = React.createClass({
     }
 });
 
+var KindlingInputs = React.createClass({
+    displayName: 'KindlingInputs',
+
+    mixins: [_reflux2.default.connect(_stores.paramsStore), _reactAddonsPureRenderMixin2.default],
+
+    onSubmit: function onSubmit(evt) {
+        _actions2.default.recalc();
+        evt.preventDefault();
+    },
+    render: function render() {
+        var s = this.state;
+        return React.createElement(
+            'form',
+            { onSubmit: this.onSubmit },
+            React.createElement(
+                Row,
+                null,
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.SkillInput, { label: 'Woodcutting', skill: s.skill })),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Alcohol level (0\u2013100)', name: 'alcohol', value: s.alcohol })),
+                React.createElement(Col, { md: 4 }, bonusSelect('Tool', 'tool', s.tool, [['axe', 'axe (small, medium or huge)'], ['other', 'hatchet, saw or knife']])),
+                React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Tool QL', name: 'tool_ql', value: s.tool_ql })),
+                s.tool === 'other' ? React.createElement(Col, { md: 2 }, React.createElement(_inputWidgets.FloatInput, { label: 'Tool skill', name: 'tool_skill', value: s.tool_skill })) : null
+            ),
+            React.createElement('p', { className: 'text-muted' }, 'Any wood works. Alcohol level shown when you drink: \u201ctipsy\u201d from 10, \u201cgetting drunk\u201d from 20, \u201cdrunk\u201d from 30, \u201creally really drunk\u201d from 60. It drops by 1 every 20 seconds.'),
+            React.createElement(Input, { type: 'submit', value: 'Calculate', label: ' ', labelClassName: 'col-xs-2', wrapperClassName: 'col-xs-2' })
+        );
+    }
+});
+
 var WoodcuttingQLInputs = React.createClass({
     displayName: 'WoodcuttingQLInputs',
 
@@ -3869,6 +3898,7 @@ var Inputs = React.createClass({
             mining_ql: React.createElement(MiningQLInputs, null),
             creation: React.createElement(CreationInputs, null),
             chopping: React.createElement(ChoppingInputs, null),
+            kindling: React.createElement(KindlingInputs, null),
             woodcutting_ql: React.createElement(WoodcuttingQLInputs, null),
             imping: React.createElement(ImpingInputs, null),
             smithing_ql: React.createElement(SmithingQLInputs, null),
@@ -3955,7 +3985,7 @@ function renderHint(hint) {
     if (hint.ok) {
         return React.createElement('div', { className: 'alert alert-success', id: 'hint' }, 'Skillgain is optimal.');
     }
-    if (hint.filet || hint.mining || hint.chopping) {
+    if (hint.filet || hint.mining || hint.chopping || hint.kindling) {
         var line = function line(l, name, verbUp, verbDown) {
             return l ? React.createElement('li', { key: name }, (l.up ? verbUp : verbDown) + ' ' + name + ' to ' + span1(l.from, l.to) + ' \u2192 skillgain approx. ' + Math.round(l.gain) + '%') : null;
         };
@@ -3970,10 +4000,11 @@ function renderHint(hint) {
                 hint.veins ? React.createElement('li', { key: 'veins' }, 'with this pickaxe choose vein: ' + hint.veins.list.map(function (d) {
                     return veinNames[d] + ' (' + d + ')';
                 }).join(' or ') + ' \u2192 skillgain approx. ' + Math.round(hint.veins.gain) + '%') : null,
-                line(hint.tool, { saw: 'saw QL', hatchet: 'hatchet QL' }[hint.which] || 'hatchet / saw QL', 'increase', 'decrease'),
+                line(hint.alcohol, 'alcohol level', 'increase', 'decrease'),
+                line(hint.tool, hint.kindling ? 'tool QL' : { saw: 'saw QL', hatchet: 'hatchet QL' }[hint.which] || 'hatchet / saw QL', 'increase', 'decrease'),
                 hint.woods ? React.createElement('li', { key: 'woods' }, 'with this tool choose wood: ' + hint.woods.list.map(function (d) {
                     return woodNames[d] + ' (' + d + ')';
-                }).join(' or ') + ' \u2192 skillgain approx. ' + Math.round(hint.woods.gain) + '%') : null)
+                }).join(' or ') + ' \u2192 skillgain approx. ' + span1(Math.round(hint.woods.from), Math.round(hint.woods.to)) + '%') : null)
         );
     }
     var d = hint.difficulty, w = hint.wound;
@@ -3991,7 +4022,7 @@ function renderHint(hint) {
 }
 
 // Tool that can hold a "skill checks" rune; modes without an entry have no such field.
-var runeTools = { mining: 'pickaxe', mining_ql: 'pickaxe', farming: 'rake', digging: 'shovel', creation: 'tool', chopping: 'hatchet / saw', woodcutting_ql: 'hatchet / saw', imping: 'tool', smithing_ql: 'hammer', fileting: 'knife', forestry: 'sickle', shearing: 'scissors' };
+var runeTools = { mining: 'pickaxe', mining_ql: 'pickaxe', farming: 'rake', digging: 'shovel', creation: 'tool', chopping: 'hatchet / saw', kindling: 'tool', woodcutting_ql: 'hatchet / saw', imping: 'tool', smithing_ql: 'hammer', fileting: 'knife', forestry: 'sickle', shearing: 'scissors' };
 
 var RuneInput = React.createClass({
     displayName: 'RuneInput',
@@ -4086,6 +4117,11 @@ var App = React.createClass({
                             'option',
                             { value: 'chopping' },
                             'Woodcutting (chopping up logs, skillgain)'
+                        ),
+                        React.createElement(
+                            'option',
+                            { value: 'kindling' },
+                            'Woodcutting (kindling, skillgain)'
                         ),
                         React.createElement(
                             'option',
@@ -4381,7 +4417,7 @@ var _actions2 = _interopRequireDefault(_actions);
 
 function _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { default: obj }; }
 
-var worker = new Worker('worker.v60g.js?v=15');
+var worker = new Worker('worker.v60g.js?v=16');
 
 worker.addEventListener('message', function (evt) {
     if (evt.data.message === 'data') {
@@ -4518,6 +4554,14 @@ var paramsStore = exports.paramsStore = _reflux2.default.createStore({
                 skill: 50,
                 tool_ql: 50,
                 difficulty: 2
+            },
+            kindling: {
+                rune_check: 0,
+                skill: 50,
+                alcohol: 0,
+                tool: 'axe',
+                tool_ql: 1,
+                tool_skill: 50
             },
             woodcutting_ql: {
                 rune_check: 0,

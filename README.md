@@ -11,8 +11,8 @@ The original Grinder was written by another Wurm player. This is a modified vers
 ## Features
 
 - **Simulations:** channeling, mining, farming, digging, meditation, creation, woodcutting,
-  chopping up logs, imping, smithing, taming, filleting, pruning and shearing.
-- **Hints** for channeling, mining, filleting and chopping up logs: what to change to get
+  chopping up logs, making kindling, imping, smithing, taming, filleting, pruning and shearing.
+- **Hints** for channeling, mining, filleting, chopping up logs and kindling: what to change to get
   more rolls in the skillgain range.
 - **Tool runes** that raise the effective skill on skill checks.
 - **Channeling details:** deity, altar and other bonuses, Benediction, recasting over an
