@@ -1,6 +1,8 @@
 // Talks to the local launcher: keeps it alive while a tab is open, and shows a
-// notice when a newer release is out. The calculator works without either.
+// notice when a newer release is out. The online copy needs neither.
 (function () {
+    if (location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') { return; }
+
     var RELEASE_API = 'https://api.github.com/repos/wurmaper/wurm-grinder/releases/latest';
 
     function getJson(url) {
